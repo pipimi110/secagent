@@ -26,7 +26,8 @@ from .schema import (
     VERIFICATION_STATUSES,
     CATEGORY_CWE,
     calculate_cvss,
-    cvss_from_finding,
+    validate_cvss_vector,
+    explain_cvss_vector,
 )
 from .util import (
     iter_repo_files,
@@ -408,25 +409,23 @@ class SecurityTools:
         finding["id"] = f"F-{len(self.ctx.findings) + 1:03d}"
         finding["dynamic_evidence"] = finding.get("dynamic_evidence", "")
         
-        # === CVSS 3.1 Scoring with per-metric explanations ===
+        # === CVSS 3.1: LLM provides vector, code validates + calculates score ===
         cvss_vec = finding.get("cvss_vector", "")
-        if cvss_vec and cvss_vec.startswith("CVSS:"):
-            try:
-                score, calc_sev = calculate_cvss(cvss_vec)
-                finding["cvss_score"] = score
-                finding["severity"] = calc_sev
-                # Generate explanations even for agent-provided vectors
-                from .schema import explain_cvss_vector
-                finding["cvss_explanations"] = explain_cvss_vector(cvss_vec)
-            except Exception as e:
-                finding["cvss_score"] = 0.0
-                finding.setdefault("cvss_error", str(e))
-        else:
-            auto_vec, score, calc_sev, explanations = cvss_from_finding(finding)
-            finding["cvss_vector"] = auto_vec
-            finding["cvss_score"] = score
-            finding["severity"] = calc_sev
-            finding["cvss_explanations"] = explanations
+        if not cvss_vec or not cvss_vec.startswith("CVSS:"):
+            raise ToolError(
+                "缺少 cvss_vector。你必须提供完整的 CVSS 3.1 Base Vector，格式如：\n"
+                "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N\n"
+                "请根据漏洞的实际攻击向量、复杂度、权限要求、用户交互、影响范围来评估每个指标。"
+            )
+        
+        valid, err = validate_cvss_vector(cvss_vec)
+        if not valid:
+            raise ToolError(f"cvss_vector 格式错误: {err}")
+        
+        score, calc_sev = calculate_cvss(cvss_vec)
+        finding["cvss_score"] = score
+        finding["severity"] = calc_sev  # CVSS score determines severity
+        finding["cvss_explanations"] = explain_cvss_vector(cvss_vec)
 
         # Duplicate guard: same category at a location already reported.
         for existing in self.ctx.findings:
@@ -632,7 +631,8 @@ class SecurityTools:
 def validate_finding_shape(finding: Dict[str, Any]) -> List[str]:
     problems: List[str] = []
     required = [
-        "title", "category", "cwe", "severity", "confidence", "summary", "source", "sink",
+        "title", "category", "cwe", "cvss_vector", "cvss_explanations",
+        "confidence", "summary", "source", "sink",
         "preconditions", "impact", "remediation", "evidence", "poc", "verification",
     ]
     for key in required:

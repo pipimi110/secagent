@@ -56,7 +56,15 @@ def analyst_system_prompt(live_url: str | None) -> str:
 - 使用 submit_finding 提交发现。category/cwe/severity/confidence 必须取值合法；cwe 要与 category 匹配。
 - evidence 至少 1 条（最多 5 条）：path + line + quote。quote 必须是从 read_file 输出中原样复制的原文（一行或多行，不含行号前缀，不改写空白/标点）。工具会用文件内容校验，失败会告诉你原因，修正后再提交。
 - evidence 的 line 是 quote 的第一行行号（1-based）。end_line 可省略。
-- **cvss_vector**: CVSS 3.1 Base Vector（如 `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N`）。你可以自行提供，也可以省略让系统根据 category/preconditions 自动生成。**severity 将由 CVSS 分数自动决定**（≥9.0 Critical, ≥7.0 High, ≥4.0 Medium, >0 Low），你填写的 severity 会被覆盖。如果你认为自动评分不准确，请提供精确的 cvss_vector 来修正。
+- **cvss_vector**: **必填**。CVSS 3.1 Base Vector，格式 `CVSS:3.1/AV:X/AC:X/PR:X/UI:X/S:X/C:X/I:X/A:X`。你必须根据漏洞实际情况评估每个指标：
+  - AV (Attack Vector): N=网络远程 / A=相邻网络 / L=本地 / P=物理
+  - AC (Attack Complexity): L=无需特殊条件 / H=需要竞争窗口或特定前提
+  - PR (Privileges Required): N=无需认证 / L=普通用户 / H=管理员
+  - UI (User Interaction): N=无需用户参与 / R=需要受害者点击/访问
+  - S (Scope): U=只影响自身 / C=可波及其他组件
+  - C/I/A (Confidentiality/Integrity/Availability): H=高 / L=低 / N=无
+  - **severity 由 CVSS 分数自动决定**（≥9.0 Critical, ≥7.0 High, ≥4.0 Medium, >0 Low），不要手动填 severity。
+  - 同时提供 **cvss_explanations** 对象，为每个指标写一句中文说明，引用实际代码事实（如"PR=N 因为该视图没有 @login_required 装饰器"）。
 - **poc**: 必须给出可复现的验证步骤（Markdown，可含 curl/Python 代码块）：准确的请求方法/路径/参数与 payload、前置条件（账号/权限/数据状态），以及预期效果。凭据请用 `<USER>/<PASSWORD>` 之类的占位符，不要把真实口令写进去。
 - **verification**: 必须是一个对象 `{{status, method, observed, screenshot}}`：
   - status ∈ `verified`（真实执行并观察到效果）/ `partially_verified`（部分环节执行或证据有限）/ `not_executed`（未执行动态验证）。
