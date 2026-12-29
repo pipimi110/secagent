@@ -34,7 +34,7 @@ class Config:
     live_url: Optional[str] = None
     enable_review: bool = True
     max_turns: int = 36
-    review_max_turns: int = 24
+    review_max_turns: int = 40
     temperature: float = 0.0
     request_timeout: float = 180.0
     max_tool_chars: int = 12000

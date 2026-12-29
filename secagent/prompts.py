@@ -117,6 +117,14 @@ def analyst_user_prompt(
 - `submit_finding`：提交发现（强制 CVSS + PoC + 截图校验）
 - `finish`：结束分析
 
+## ⚡ 核心工作节奏：验证一条，提交一条
+
+**不要攒着。** 每确认一个漏洞就立即 submit_finding，然后继续下一个。
+- ❌ 错误做法：读 20 个文件 → 记住 10 个问题 → 最后批量提交
+- ✅ 正确做法：读 1 个文件 → 确认 1 个问题 → submit_finding → 读下一个
+
+原因：上下文会被压缩，早期读过的代码细节会丢失。即时提交确保每条发现都有完整的证据和 CVSS 评分。
+
 ## 完成强制任务后
 当你处理完所有 AST 发现后，继续自主探索以下区域：
 - 业务逻辑漏洞（AST 无法覆盖的语义级问题）
@@ -126,7 +134,7 @@ def analyst_user_prompt(
 
 {('如果配置了 live_url，请用 http_probe 对无需登录的可观察行为做至少一次只读交叉验证（如 DEBUG 错误页、重定向 Location、反射输出、目录索引）。' if live_url else '')}
 
-每条提交的发现都必须带可复现的 poc 和诚实的 verification。
+每条提交的发现都必须带可复现的 poc、cvss_vector、cvss_explanations 和诚实的 verification。
 
 {f'传统规则线索摘要：{rules_summary}' if rules_summary else ''}
 
