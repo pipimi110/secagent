@@ -267,6 +267,63 @@ class SecurityTools:
             )
         return truncate("\n".join(lines), self.config.max_tool_chars)
 
+    def ast_scan(
+        self,
+        categories: Optional[List[str]] = None,
+        min_severity: str = "MEDIUM",
+    ) -> str:
+        """Run AST taint analyzer as a tool. Returns structured findings."""
+        import sys
+        # Add src to path for taint_analyzer import
+        src_path = str(Path(__file__).resolve().parent.parent / "src")
+        if src_path not in sys.path:
+            sys.path.insert(0, src_path)
+
+        try:
+            from sec_agent.taint_analyzer import analyze_directory
+        except ImportError as e:
+            return f"AST 引擎不可用: {e}。请确保 src/sec_agent/taint_analyzer.py 存在。"
+
+        result = analyze_directory(str(self.config.repo))
+        findings = result.get("findings", [])
+        stats = result.get("stats", {})
+
+        # Filter by category
+        if categories:
+            findings = [f for f in findings if f.get("category") in categories]
+
+        # Filter by severity
+        sev_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+        min_sev_val = sev_order.get(min_severity, 2)
+        findings = [f for f in findings if sev_order.get(f.get("severity", "LOW"), 9) <= min_sev_val]
+
+        if not findings:
+            return f"AST 扫描完成（{stats.get('files_parsed', 0)} 文件），未发现符合条件的漏洞。"
+
+        lines = [
+            f"AST 污点分析结果（{len(findings)} 条，{stats.get('files_parsed', 0)} 文件已解析）：",
+            "",
+            "**这些是经过 AST 结构验证的发现，可作为高优先级线索。**",
+            "请用 read_file 查看具体代码确认上下文后 submit_finding。",
+            "",
+        ]
+
+        for i, f in enumerate(findings[:30], 1):
+            sev = f.get("severity", "?")
+            cat = f.get("category", "?")
+            fp = f.get("file_path", "?")
+            src_line = f.get("source_line", "?")
+            sink_line = f.get("sink_line", "?")
+            desc = f.get("description", "")[:150]
+            path = " → ".join(f.get("propagation_path", [])[:3])
+            lines.append(f"{i}. [{sev}] {cat}: `{fp}:{src_line}-{sink_line}`")
+            lines.append(f"   {desc}")
+            if path:
+                lines.append(f"   路径: {path}")
+            lines.append("")
+
+        return truncate("\n".join(lines), self.config.max_tool_chars)
+
     # ------------------------------------------------------------- http probe
     def http_probe(
         self,
@@ -455,6 +512,28 @@ class SecurityTools:
                     [],
                 ),
                 self.scan_rules,
+            ),
+            Tool(
+                "ast_scan",
+                "运行 AST 污点分析引擎（纯 Python AST 结构匹配，零正则）。检测 Source/Sink/跨文件传播/"
+                "Sanitizer bypass/Auth缺失/模板|safe。返回结构化发现列表，可作为高优先级线索进一步验证。"
+                "比 scan_rules 更精确（AST级），支持跨文件追踪和鉴权审计。",
+                _schema(
+                    {
+                        "categories": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "可选，只返回这些类别的发现（如 CROSS_FUNCTION, AUTH, XSS）",
+                        },
+                        "min_severity": {
+                            "type": "string",
+                            "enum": ["HIGH", "MEDIUM", "LOW"],
+                            "description": "可选，只返回此严重度及以上的发现，默认 MEDIUM",
+                        },
+                    },
+                    [],
+                ),
+                self.ast_scan,
             ),
         ]
         if role == "analyst":

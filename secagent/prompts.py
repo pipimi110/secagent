@@ -97,7 +97,14 @@ def analyst_user_prompt(
 - 动态目标: {live_url or '无'}
 - LLM 轮次预算: 约 {max_turns} 轮（控制器会在 60%/85% 时提醒；每次可并行调用多个独立工具）
 
-先调用 repo_overview 查看项目结构。下方附有 AST 静态分析预扫描结果和规则线索——**AST 线索是高优先级起点**，请逐一用 read_file 验证后再 submit_finding；规则线索是补充参考。**不要试图通读所有文件**——根据 AST 热点、入口、路由定向追踪高风险路径；每核实一条发现就立即 submit_finding。AST 未覆盖的区域（业务逻辑、配置语义、跨多层调用链）仍需你主动探索。你的目标是在有限轮次内产出有代码证据、经 PoC 验证的发现并给出覆盖说明。
+建议的调查流程（你可以自由调整顺序）：
+1. 调用 `repo_overview` 了解项目结构
+2. 调用 `ast_scan` 获取 AST 污点分析结果——这是经过结构化验证的高优先级线索，包含 source→sink 传播路径、鉴权缺失、sanitizer bypass 等
+3. 对 ast_scan 返回的发现，用 `read_file` 查看具体代码确认上下文，然后 `submit_finding`
+4. AST 未覆盖的区域（业务逻辑、配置语义、跨多层调用链）用 `search` + `read_file` 主动探索
+5. 如果配置了 live_url，用 `http_probe` 做动态验证
+
+**重要：** ast_scan 的结果已经是经过 AST 结构验证的发现，不需要像 scan_rules 那样逐条怀疑。你可以直接信任其 file:line 引用，只需 read_file 确认上下文后即可 submit_finding。把精力花在 AST 未覆盖的区域和动态验证上。
 
 请自行规划调查顺序，尽量覆盖认证/授权、模板输出、文件处理、命令/SQL、配置与调试接口等主要风险面。{('如果配置了 live_url，请用 http_probe 对无需登录的可观察行为做至少一次只读交叉验证（如 DEBUG 错误页、重定向 Location、反射输出、目录索引）。' if live_url else '')} 每条提交的发现都必须带可复现的 poc 和诚实的 verification（实际执行了什么就写什么，未执行必须标记 not_executed）。
 
