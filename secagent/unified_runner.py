@@ -75,6 +75,149 @@ def _run_ast_analysis(repo_path: str) -> Dict[str, Any]:
     return result
 
 
+def _biz_pre_scan(repo_path: str) -> Dict[str, Any]:
+    """Automated business logic invariant pre-scan.
+    
+    Checks ALL view functions for auth/ownership/sanitization/scope invariants.
+    Returns structured violation list — no LLM needed.
+    """
+    import ast as _ast
+    
+    try:
+        from sec_agent.taint_analyzer import parse_py2_file
+    except ImportError:
+        return {"violations": [], "stats": {}, "elapsed_seconds": 0}
+    
+    t0 = time.time()
+    violations = []
+    total_views = 0
+    
+    AUTH_DECORATORS = {"login_required", "permission_required", "staff_member_required", "user_passes_test"}
+    OWNERSHIP_PATTERNS = {".user", "request.user", "!= request", "== request"}
+    SANITIZE_PATTERNS = {"safe_mode", "escape", "clean", "sanitize", "strip_tags", "bleach"}
+    SCOPE_PATTERNS = {"has_access", "has_perm", "can_edit", "can_access", "is_owner"}
+    
+    for pyfile in Path(repo_path).rglob("*.py"):
+        if "views.py" not in str(pyfile):
+            continue
+        
+        tree = parse_py2_file(str(pyfile))
+        if tree is None:
+            continue
+        
+        rel = str(pyfile.relative_to(repo_path))
+        
+        for node in _ast.walk(tree):
+            if not isinstance(node, _ast.FunctionDef):
+                continue
+            if node.name.startswith("_"):
+                continue
+            
+            # Detect ACTUAL write operations via AST Call nodes (not string matching)
+            writes_found = []
+            for child in _ast.walk(node):
+                if isinstance(child, _ast.Call) and isinstance(child.func, _ast.Attribute):
+                    method = child.func.attr
+                    if method in ("save", "delete", "create", "update", "bulk_create",
+                                  "write", "remove", "send_mail"):
+                        writes_found.append(method)
+                elif isinstance(child, _ast.Call) and isinstance(child.func, _ast.Name):
+                    if child.func.id in ("send_mail",):
+                        writes_found.append(child.func.id)
+            
+            if not writes_found:
+                continue  # Skip read-only views
+            
+            total_views += 1
+            
+            # Check decorators
+            decorators = []
+            for dec in node.decorator_list:
+                if isinstance(dec, _ast.Name):
+                    decorators.append(dec.id)
+                elif isinstance(dec, _ast.Call) and isinstance(dec.func, _ast.Name):
+                    decorators.append(dec.func.id)
+                elif isinstance(dec, _ast.Attribute):
+                    decorators.append(dec.attr)
+            
+            has_auth = any(d in AUTH_DECORATORS for d in decorators)
+            
+            # Get raw source for pattern matching (only within function body)
+            try:
+                source = pyfile.read_text(encoding="utf-8", errors="replace")
+                source_lines = source.split("\n")
+                start = node.lineno - 1
+                # Find end of function by looking for next def/class at same or lower indent
+                end = start + 1
+                func_indent = len(source_lines[start]) - len(source_lines[start].lstrip())
+                for li in range(start + 1, len(source_lines)):
+                    line = source_lines[li]
+                    if line.strip() == "":
+                        end = li + 1
+                        continue
+                    line_indent = len(line) - len(line.lstrip())
+                    if line_indent <= func_indent and line.strip():
+                        break
+                    end = li + 1
+                func_source = "\n".join(source_lines[start:end]).lower()
+            except Exception:
+                func_source = ""
+            
+            has_ownership = any(p in func_source for p in OWNERSHIP_PATTERNS)
+            has_sanitize = any(p in func_source for p in SANITIZE_PATTERNS)
+            has_scope = any(p in func_source for p in SCOPE_PATTERNS)
+            
+            # Determine violations
+            violated = []
+            satisfied = []
+            
+            if has_auth:
+                satisfied.append("auth")
+            else:
+                violated.append("auth")
+            
+            if has_ownership:
+                satisfied.append("ownership")
+            else:
+                violated.append("ownership")
+            
+            if has_sanitize:
+                satisfied.append("sanitization")
+            else:
+                violated.append("sanitization")
+            
+            if has_scope:
+                satisfied.append("scope")
+            else:
+                violated.append("scope")
+            
+            if violated:
+                violations.append({
+                    "view": node.name,
+                    "file": rel,
+                    "line": node.lineno,
+                    "violated": violated,
+                    "satisfied": satisfied,
+                    "decorators": decorators,
+                    "write_ops": writes_found,
+                    "risk_score": len(violated),  # simple risk ranking
+                })
+    
+    # Sort by risk score descending
+    violations.sort(key=lambda v: -v["risk_score"])
+    
+    elapsed = round(time.time() - t0, 3)
+    return {
+        "violations": violations,
+        "stats": {
+            "total_views_checked": total_views,
+            "violations_found": len(violations),
+            "elapsed_seconds": elapsed,
+        },
+        "elapsed_seconds": elapsed,
+    }
+
+
 # ================================================================
 # MAIN PIPELINE: AST taint analysis + LLM verification
 # ================================================================
@@ -218,10 +361,39 @@ def run_biz_pipeline(
     repo_files = list(iter_repo_files(config.repo))
     commit = git_commit(config.repo)
 
-    # Phase 0: Extract attack surface
-    print("[Biz/Phase 0] Extracting attack surface...")
-    ast_result = _run_ast_analysis(str(config.repo))
-    _write_json(out / "attack_surface.json", ast_result)
+    # Phase 0: Automated business logic invariant pre-scan
+    print("[Biz/Phase 0] Running business logic invariant pre-scan...")
+    biz_scan = _biz_pre_scan(str(config.repo))
+    _write_json(out / "biz_pre_scan.json", biz_scan)
+    violation_count = len(biz_scan.get("violations", []))
+    print(f"[Biz/Phase 0] Complete: {biz_scan['stats']['total_views_checked']} views checked, "
+          f"{violation_count} violations found in {biz_scan['elapsed_seconds']}s")
+
+    # Format violations as mandatory task for LLM
+    violation_lines = []
+    for i, v in enumerate(biz_scan.get("violations", [])[:30], 1):
+        violated_str = ", ".join(v["violated"])
+        satisfied_str = ", ".join(v["satisfied"]) if v["satisfied"] else "none"
+        writes_str = ", ".join(v["write_ops"][:3])
+        violation_lines.append(
+            f"{i}. [{v['risk_score']} violations] `{v['view']}` @ `{v['file']}:{v['line']}`\n"
+            f"   Missing: {violated_str} | Has: {satisfied_str} | Writes: {writes_str}"
+        )
+    
+    mandatory_task = (
+        f"**强制任务：业务逻辑不变量预扫描已完成**\n\n"
+        f"自动检查了 {biz_scan['stats']['total_views_checked']} 个视图函数，"
+        f"发现 **{violation_count}** 处不变量违规。\n\n"
+        f"## 待验证违规清单（按风险排序）\n\n"
+        + "\n".join(violation_lines) + "\n\n"
+        f"## 你必须执行的步骤\n"
+        f"1. 对上述每条违规用 `read_file` 查看实际代码确认上下文\n"
+        f"2. 确认为真实漏洞 → 立即 `submit_finding`\n"
+        f"3. 确认为误报（如框架隐式保护、非敏感操作）→ 跳过并记录原因\n"
+        f"4. 处理完清单后，如果发现可复用模式，用 `compile_rule` + `run_custom_scan` 搜索同类问题\n"
+        f"5. 最后自主探索清单未覆盖的业务逻辑（差异化响应、状态机、流程绕过等）\n\n"
+        f"验证一条就提交一条。不要攒着。"
+    )
 
     analyst_result = None
     reviewer_result = None
@@ -236,7 +408,8 @@ def run_biz_pipeline(
             repo_name=config.repo.name, commit=commit,
             file_count=len(repo_files), live_url=config.live_url,
             max_turns=config.max_turns,
-            attack_surface_count=len(ast_result.get("findings", [])),
+            mandatory_task=mandatory_task,
+            violation_count=violation_count,
         )
         analyst_agent = ToolAgent(
             config=config, role="analyst",
@@ -275,13 +448,19 @@ def run_biz_pipeline(
 
     # Phase 3: Artifacts
     print("[Biz/Phase 3] Generating artifacts...")
-    meta = _build_meta(config, commit, len(repo_files), t0, ast_result,
+    # Wrap biz_scan as ast_result-compatible dict for _build_meta
+    biz_scan_compat = {
+        "findings": biz_scan.get("violations", []),
+        "stats": biz_scan.get("stats", {}),
+        "elapsed_seconds": biz_scan.get("elapsed_seconds", 0),
+    }
+    meta = _build_meta(config, commit, len(repo_files), t0, biz_scan_compat,
                        analyst_result, reviewer_result, "biz")
     _save_artifacts(out, meta, findings, [], analyst_result, reviewer_result, reviewer_impl)
 
     elapsed = round(time.time() - t0, 1)
     print(f"\n[Biz] Complete in {elapsed}s | {len(findings)} findings")
-    return {"meta": meta, "findings": findings, "ast_result": ast_result,
+    return {"meta": meta, "findings": findings, "biz_scan": biz_scan,
             "result": analyst_result, "reviewer_result": reviewer_result,
             "out_dir": str(out)}
 

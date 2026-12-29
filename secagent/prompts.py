@@ -172,70 +172,40 @@ def biz_analyst_user_prompt(
     file_count: int,
     live_url: str | None,
     max_turns: int = 60,
-    attack_surface_count: int = 0,
+    mandatory_task: str = "",
+    violation_count: int = 0,
 ) -> str:
-    return f"""你正在执行业务逻辑安全分析。这与 AST 污点分析（检测危险函数/注入）不同——
-你的目标是发现**业务逻辑漏洞**：越权、IDOR、用户枚举、流程绕过、状态机违规等。
-
+    mandatory_section = f"\n\n{mandatory_task}\n" if mandatory_task else ""
+    
+    return f"""你正在执行业务逻辑安全分析。专注于**业务逻辑漏洞**：越权、IDOR、用户枚举、流程绕过、状态机违规等。
+{mandatory_section}
 ## 仓库信息
 - 名称: {repo_name}
 - 版本: {commit}
 - 文件数: {file_count}
 - 动态目标: {live_url or '无'}
 - 轮次预算: {max_turns} 轮
-- AST 已提取攻击面: {attack_surface_count} 项
 
-## 工作流程（严格按此顺序）
+## 工具
+- `read_file` / `search` / `list_files`: 代码导航
+- `check_invariant`: 快速验证单个函数的 auth/ownership/sanitization/scope
+- `compile_rule` + `run_custom_scan`: 将发现的模式注册为规则并全项目搜索
+- `http_probe`: 只读 HTTP 验证
+- `submit_finding` / `finish`: 提交和结束
 
-### Step 1: 获取攻击面清单
-调用 `get_attack_surface(type='views')` 获取所有视图函数列表。
-这是你的工作清单——每个涉及数据修改的 view 都需要检查。
-
-### Step 2: 逐项检查不变量
-对清单中每个有写操作（save/delete/update/create）的 view，用 `check_invariant` 验证：
-
-| 不变量类型 | 何时检查 | 说明 |
-|-----------|---------|------|
-| ownership | 修改他人拥有的对象时 | post.user == request.user? |
-| authorization_scope | 操作属于某个父资源时 | catalog.has_access(user)? |
-| input_sanitization | 接收用户文本输入时 | escape/safe_mode/clean? |
-| auth | 所有写操作 | @login_required? |
-
-示例：
-```
-check_invariant(invariant_type="ownership", target_function="editPostAJAX",
-                spec="post.user must equal request.user before save")
-```
-
-如果 check_invariant 返回 VIOLATED → read_file 确认 → submit_finding。
-如果返回 SATISFIED → 标记通过，继续下一项。
-如果返回 UNKNOWN → read_file 手动判断。
-
-### Step 3: 提炼规则扩大搜索
-当你发现一个业务逻辑漏洞时，问自己："其他地方是否有同样的问题？"
-如果是，用 `compile_rule` + `run_custom_scan` 在全项目中搜索同类模式。
-
-示例：发现 editPostAJAX 缺 ownership check →
-```
-compile_rule(name="missing_ownership", description="View with @login_required but no ownership check before write",
-             search_pattern="@login_required", file_glob="app/*/views.py")
-run_custom_scan(rule_name="missing_ownership")
-```
-对扫描结果逐条 read_file 确认，真实的 submit_finding。
-
-### Step 4: 自主探索检查清单
-完成 Step 2-3 后，检查以下 AST 无法覆盖的业务逻辑问题：
-- [ ] 注册/密码重置是否泄露账户存在性（差异化响应）
-- [ ] 同类 Form 的安全处理是否一致（AddX vs EditX）
-- [ ] 批量操作是否有数量限制
-- [ ] 状态转换是否符合业务规则
-- [ ] 多步流程是否有原子性保证
+## 完成强制任务后
+当违规清单全部处理完毕后，自主探索以下预扫描未覆盖的业务逻辑问题：
+- 注册/密码重置是否泄露账户存在性（差异化响应）
+- 同类 Form 的安全处理是否一致（AddUserForm vs EditUserForm）
+- 批量操作是否有数量限制
+- 状态转换是否符合业务规则
+- 硬编码凭证与危险操作的组合（如 SECRET_KEY + pickle.loads）
 
 ## 提交要求
 - 验证一条就提交一条，不要攒着
 - 每条必须带 cvss_vector + cvss_explanations + poc + verification
 - HIGH/CRITICAL 即使有条件限制也要提交，在 preconditions 中说明
-- 结束时报告：已检查 N/M 个 operation，发现 X 条违规
+- 结束时报告：已检查 N/{violation_count} 个违规项，发现 X 条真实漏洞
 
 {('用 http_probe 验证无需登录的可观察行为。' if live_url else '')}
 """
