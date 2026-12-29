@@ -119,6 +119,18 @@ class ToolAgent:
             )
 
     # -------------------------------------------------------------- budget
+    @staticmethod
+    def _has_called_tool(messages: List[dict], tool_name: str) -> bool:
+        """Check if a specific tool has been called in the conversation."""
+        for m in messages:
+            if m.get("role") == "assistant":
+                for tc in m.get("tool_calls", []):
+                    if tc.get("name") == tool_name or (isinstance(tc.get("function"), dict) and tc["function"].get("name") == tool_name):
+                        return True
+            if m.get("role") == "tool" and m.get("name") == tool_name:
+                return True
+        return False
+
     def _maybe_remind(self, messages: List[dict], turn: int) -> None:
         """Soft budget guardrail: still lets the model choose every tool.
 
@@ -127,6 +139,19 @@ class ToolAgent:
         """
         if self.max_turns < 4:
             return
+        
+        # Mandatory ast_scan check (analyst only, first 5 turns)
+        if self.role == "analyst" and turn <= 5 and "ast_scan_nudge" not in self._reminded:
+            if not self._has_called_tool(messages, "ast_scan"):
+                text = (
+                    f"⚠️ 强制提醒（第 {turn} 轮）：你尚未调用 ast_scan。"
+                    "这是强制步骤——请立即调用 ast_scan(min_severity='LOW') 获取 AST 预扫描结果，"
+                    "然后对每条发现用 read_file 确认并 submit_finding。处理完所有 AST 发现后才能自主探索。"
+                )
+                messages.append({"role": "user", "content": text})
+                self._reminded.add("ast_scan_nudge")
+                self._emit({"type": "mandatory_reminder", "turn": turn, "text": text})
+                return
         for frac, label in ((0.55, "budget_55"), (0.75, "budget_75"), (0.90, "budget_90")):
             if label in self._reminded:
                 continue

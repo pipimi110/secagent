@@ -193,21 +193,32 @@ def run_unified_pipeline(
     started = now_iso()
     t0 = time.time()
     
-    # ── Phase 0: AST Analysis ──
+    # ── Phase 0: AST Analysis (results saved to file, NOT injected into prompt) ──
     ast_result = run_ast_analysis(str(config.repo))
-    ast_leads_text = format_ast_leads_for_llm(ast_result)
     _write_json(out / "ast_findings.json", ast_result)
+    ast_count = len(ast_result.get("findings", []))
     
-    # Also run traditional rule scanner for comparison
+    # Build mandatory task instruction (replaces pre-injected AST leads)
+    mandatory_task = (
+        f"⚠️ **强制任务（必须在自主探索之前完成）**\n\n"
+        f"AST 污点分析引擎已预扫描发现 **{ast_count}** 条结构化漏洞线索。\n"
+        f"你必须按以下步骤处理：\n"
+        f"1. 调用 `ast_scan(min_severity='LOW')` 获取完整列表\n"
+        f"2. 对每一条发现用 `read_file` 查看实际代码，确认上下文\n"
+        f"3. 确认为真实漏洞 → 立即 `submit_finding`\n"
+        f"4. 确认为误报 → 记录原因后跳过，继续下一条\n"
+        f"5. **全部处理完毕后**才能进入自主探索阶段\n\n"
+        f"不要跳过任何一条。每条 AST 发现都经过结构化验证，值得你花时间确认。\n"
+        f"ast_scan 返回的结果包含精确的 file:line 和传播路径，可直接信任其定位精度。"
+    )
+    
+    # Also run traditional rule scanner
     rule_leads = scan_rules(config.repo, categories=None, limit=40)
     repo_files = list(iter_repo_files(config.repo))
     commit = git_commit(config.repo)
     
-    # Combine AST leads + rule leads for the prompt
     from .runner import _rule_summary
-    combined_leads = ast_leads_text
-    if rule_leads:
-        combined_leads += f"\n\n## 📋 传统规则扫描补充线索\n{_rule_summary(rule_leads)}"
+    rules_summary_text = _rule_summary(rule_leads) if rule_leads else ""
 
     analyst_result: Optional[AgentResult] = None
     reviewer_result: Optional[AgentResult] = None
@@ -227,9 +238,10 @@ def run_unified_pipeline(
                 repo_name=config.repo.name,
                 commit=commit,
                 file_count=len(repo_files),
-                rules_summary=combined_leads,  # ← AST + rule leads combined
+                rules_summary=rules_summary_text,
                 live_url=config.live_url,
                 max_turns=config.max_turns,
+                mandatory_task=mandatory_task,
             ),
             tools_impl=analyst_impl,
             tools=analyst_tools,
