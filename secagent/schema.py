@@ -230,9 +230,23 @@ def cvss_from_finding(finding: dict) -> Tuple[str, float, str, Dict[str, str]]:
     elif cat == "crypto":
         c = "H"
         reasons["C"] = f"密码学缺陷（{sink}）使加密数据可被解密或签名可被伪造"
-    elif cat == "file_handling" and ("遍历" in summary_lower or "traversal" in summary_lower):
-        c = "H"
-        reasons["C"] = f"路径遍历可通过 {sink} 读取 /etc/passwd、配置文件等服务器任意文件"
+    elif cat == "file_handling":
+        if "遍历" in summary_lower or "traversal" in summary_lower:
+            c, i = "H", "H"
+            reasons["C"] = f"路径遍历可通过 {sink} 读取 /etc/passwd、配置文件等服务器任意文件"
+            reasons["I"] = f"路径遍历写入可覆盖系统文件、部署 webshell 或篡改 crontab"
+        elif "xss" in summary_lower or "html" in summary_lower or "script" in summary_lower:
+            c, i = "L", "H"
+            reasons["C"] = f"上传的文件可通过同源 URL 被其他用户访问，窃取 Session/Cookie"
+            reasons["I"] = f"上传恶意 HTML/JS 文件到静态目录，以受害者身份执行操作"
+        elif "upload" in summary_lower or "上传" in summary_lower:
+            c, i = "L", "L"
+            reasons["C"] = f"文件上传可能导致敏感信息泄露"
+            reasons["I"] = f"上传的文件可能被篡改或用于进一步攻击"
+        else:
+            reasons["C"] = f"文件处理缺陷可能导致有限的信息泄露"
+            reasons["I"] = f"文件处理缺陷可能导致有限的数据篡改"
+        reasons["A"] = f"该漏洞不直接影响服务的可用性"
     elif cat == "open_redirect":
         c = "L"
         reasons["C"] = f"开放重定向（{sink}）可将用户引导至钓鱼站点，窃取登录凭证或 Session Cookie"
@@ -270,9 +284,9 @@ def cvss_from_finding(finding: dict) -> Tuple[str, float, str, Dict[str, str]]:
         else:
             i = "L"
             reasons["I"] = f"CSRF 可伪造有限的状态变更（{sink}），但影响范围受限于受害者权限"
-    elif cat == "file_handling" and ("遍历" in summary_lower or "traversal" in summary_lower):
-        i = "H"
-        reasons["I"] = f"路径遍历写入可覆盖系统文件、部署 webshell 或篡改 crontab"
+    elif cat == "file_handling":
+        # Already handled in Confidentiality section above (sets both C and I)
+        pass
     elif cat == "open_redirect":
         i = "N"
         reasons["I"] = f"开放重定向本身不修改服务端数据，仅控制客户端跳转目标"
