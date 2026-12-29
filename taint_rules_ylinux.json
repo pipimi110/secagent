@@ -1,0 +1,781 @@
+{
+  "project": "ylinux_old-master",
+  "framework": "Django 1.x / Python 2",
+  "generated": "2026-12-29",
+  "version": "2.1",
+  "note": "v2.1: 规则文档（人类可读 + LLM 知识库）。实际执行引擎 taint_analyzer.py 使用纯 AST 结构匹配（_match_attr_chain / isinstance），不使用本文件中的 pattern_regex。pattern_regex 仅作为模式的文本描述供人理解。",
+  "source_patterns": [
+    {
+      "id": "SP-001",
+      "name": "request.POST.get()",
+      "explanation": "直接从 HTTP POST 参数中取值，绕过 Django Form 验证。返回值完全由客户端控制，是最常见的 taint source。无论参数名是什么（body/username/id/action），只要是 request.POST.get() 就是 source。",
+      "taint_level": "high",
+      "instances_in_project": [
+        {
+          "file": "app/wiki/views.py",
+          "line": 432,
+          "param": "body",
+          "note": "replayAJAX 帖子正文，markup='none' → XSS"
+        },
+        {
+          "file": "app/wiki/views.py",
+          "line": 456,
+          "param": "body",
+          "note": "editPostAJAX 帖子正文"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 233,
+          "param": "username",
+          "note": "ajax_login 用户名"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 234,
+          "param": "password",
+          "note": "ajax_login 密码"
+        }
+      ],
+      "pattern_description": "request\\.POST\\.get\\(",
+      "ast_matcher": "_match_attr_chain(node, \"request\", \"POST\", \"get\")"
+    },
+    {
+      "id": "SP-002",
+      "name": "request.GET.get()",
+      "explanation": "从 URL 查询参数中取值。攻击者可直接构造 URL 注入任意值。常见于分页、搜索、重定向目标等场景。",
+      "taint_level": "high",
+      "instances_in_project": [
+        {
+          "file": "app/account/views.py",
+          "line": 44,
+          "param": "next",
+          "note": "登录后重定向目标 → 开放重定向"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 58,
+          "param": "next",
+          "note": "登出后重定向目标 → 开放重定向"
+        }
+      ],
+      "pattern_description": "request\\.GET\\.get\\(",
+      "ast_matcher": "_match_attr_chain(node, \"request\", \"GET\", \"get\")"
+    },
+    {
+      "id": "SP-003",
+      "name": "request.POST[...] / request.GET[...]",
+      "explanation": "直接下标访问请求参数，KeyError 风险之外与 .get() 安全等价。taint 级别相同。",
+      "taint_level": "high",
+      "instances_in_project": [],
+      "pattern_description": "request\\.(POST|GET|REQUEST)\\[",
+      "ast_matcher": "_match_subscript(node, \"request\", \"POST/GET/REQUEST\")"
+    },
+    {
+      "id": "SP-004",
+      "name": "Form(request.POST) / Form(request.POST, request.FILES)",
+      "explanation": "将整个 request.POST 传入 Django Form 构造器。虽然 Form.is_valid() + cleaned_data 提供了一层验证，但 cleaned_data 仍然是用户可控数据（只是格式合规）。如果后续代码将 cleaned_data 用于危险操作（如 HTML 渲染、文件路径拼接），仍然是 taint source。特别注意：Form 验证只检查格式，不做 XSS/注入防护。",
+      "taint_level": "medium",
+      "instances_in_project": [
+        {
+          "file": "app/home/views.py",
+          "line": 36,
+          "form": "ContactForm",
+          "note": "邮件主题/内容/发件人 → send_mail"
+        },
+        {
+          "file": "app/admin/views.py",
+          "line": 52,
+          "form": "AuthenticationForm",
+          "note": "登录凭证"
+        },
+        {
+          "file": "app/admin/views.py",
+          "line": 380,
+          "form": "ContactForm",
+          "note": "管理员联系表单"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 27,
+          "form": "AuthenticationForm",
+          "note": "用户登录"
+        },
+        {
+          "file": "app/ydata/util.py",
+          "line": 116,
+          "form": "Form(generic)",
+          "note": "build_form() 通用表单构建"
+        },
+        {
+          "file": "app/ydata/util.py",
+          "line": 118,
+          "form": "Form(generic)",
+          "note": "build_form() GET 分支"
+        }
+      ],
+      "pattern_description": "\\w+Form\\(.*request\\.(POST|GET)",
+      "ast_matcher": "isinstance(n, ast.Attribute) and n.attr == \"FILES\" and n.value.id == \"request\""
+    },
+    {
+      "id": "SP-005",
+      "name": "form.cleaned_data['field']",
+      "explanation": "Django Form 验证后的数据。已通过格式校验但未做安全清洗（除非 Form.clean_*() 方法显式转义）。对于 CharField/TextField，cleaned_data 仍包含原始 HTML/特殊字符。是二阶 source——数据已经过一层处理但仍可控。",
+      "taint_level": "medium",
+      "instances_in_project": [
+        {
+          "file": "app/ydata/forms.py",
+          "line": 46,
+          "field": "body",
+          "note": "帖子正文 → Post(markup='none') → XSS"
+        },
+        {
+          "file": "app/ydata/forms.py",
+          "line": 97,
+          "field": "text",
+          "note": "Topic 正文 → save_file → Markdown"
+        },
+        {
+          "file": "app/ydata/forms.py",
+          "line": 126,
+          "field": "text",
+          "note": "Topic 编辑正文"
+        },
+        {
+          "file": "app/home/views.py",
+          "line": 38,
+          "field": "subject",
+          "note": "邮件主题 → send_mail"
+        },
+        {
+          "file": "app/home/views.py",
+          "line": 39,
+          "field": "message",
+          "note": "邮件内容 → send_mail"
+        },
+        {
+          "file": "app/home/views.py",
+          "line": 40,
+          "field": "sender",
+          "note": "发件人地址 → send_mail + recipients"
+        }
+      ],
+      "pattern_description": "cleaned_data\\[",
+      "ast_matcher": "AST Subscript node on cleaned_data attribute (not a direct source matcher, tracked via Form constructor)"
+    },
+    {
+      "id": "SP-006",
+      "name": "request.FILES / uploaded file",
+      "explanation": "上传文件对象。文件名 (.name)、内容 (.read())、大小 (.size) 均由客户端控制。文件名尤其危险——若未调用 os.path.basename() 就直接拼接到路径中，可导致路径遍历。文件内容若被当作代码/模板执行则更严重。",
+      "taint_level": "high",
+      "instances_in_project": [
+        {
+          "file": "app/ydata/views.py",
+          "line": 40,
+          "access": "req.FILES['single_file']",
+          "note": "HTTP 文件上传"
+        },
+        {
+          "file": "app/ydata/views.py",
+          "line": 78,
+          "access": "f.name",
+          "note": "文件名拼接到保存路径 → 路径遍历"
+        },
+        {
+          "file": "app/ylab/views.py",
+          "line": 31,
+          "access": "req.FILES.values()[0]",
+          "note": "无鉴权上传"
+        },
+        {
+          "file": "app/ydata/util.py",
+          "line": 116,
+          "access": "_request.FILES",
+          "note": "build_form() 传入表单"
+        }
+      ],
+      "pattern_description": "request\\.FILES|req\\.FILES",
+      "ast_matcher": "isinstance(n, ast.Attribute) and n.attr == \"FILES\" and n.value.id == \"request\""
+    },
+    {
+      "id": "SP-007",
+      "name": "request.META header",
+      "explanation": "HTTP 请求头由客户端完全控制。Referer 可用于开放重定向，X-Forwarded-For 可伪造 IP，REMOTE_USER 在非受信代理下可伪造身份。User-Agent 通常低风险但若用于逻辑分支也可能被利用。",
+      "taint_level": "medium",
+      "instances_in_project": [
+        {
+          "file": "app/admin/views.py",
+          "line": 65,
+          "header": "HTTP_REFERER",
+          "note": "存入 session → 重定向"
+        },
+        {
+          "file": "app/admin/views.py",
+          "lines": [
+            134,
+            192,
+            257,
+            354
+          ],
+          "header": "HTTP_REFERER",
+          "note": "4个删除视图直接重定向到 Referer"
+        },
+        {
+          "file": "app/ydata/util.py",
+          "line": 169,
+          "header": "HTTP_X_FORWARDED_FOR",
+          "note": "IP 获取，可伪造"
+        },
+        {
+          "file": "app/ydata/views.py",
+          "line": 138,
+          "header": "HTTP_USER_AGENT",
+          "note": "浏览器检测"
+        },
+        {
+          "file": "app/account/middleware.py",
+          "line": 53,
+          "header": "REMOTE_USER",
+          "note": "认证中间件信任此头"
+        }
+      ],
+      "pattern_description": "request\\.META(\\.get\\(|\\[).*(HTTP_|REMOTE_)",
+      "ast_matcher": "_match_attr_chain(node, \"request\", \"META\", \"get\")"
+    },
+    {
+      "id": "SP-008",
+      "name": "XML-RPC method parameters",
+      "explanation": "XML-RPC API 的参数通过 XML 序列化传入，包括用户名/密码（明文）、内容结构体（title/description/category）、文件对象（name/bits）。所有字段均为外部输入。has_auth() 仅验证凭证有效性，不限制操作权限。",
+      "taint_level": "high",
+      "instances_in_project": [
+        {
+          "file": "lib/ylinux_xmlrpc.py",
+          "line": 47,
+          "method": "delete_topic(id, user, passwd)",
+          "note": "删除单个主题"
+        },
+        {
+          "file": "lib/ylinux_xmlrpc.py",
+          "line": 60,
+          "method": "delete_all_topic(user, passwd)",
+          "note": "删除全站主题！"
+        },
+        {
+          "file": "lib/ylinux_xmlrpc.py",
+          "line": 105,
+          "method": "new_media(blogid, user, passwd, fileObject)",
+          "note": "文件上传"
+        },
+        {
+          "file": "lib/ylinux_xmlrpc.py",
+          "line": 168,
+          "method": "new_post(blogid, user, passwd, struct)",
+          "note": "创建帖子"
+        },
+        {
+          "file": "lib/ylinux_xmlrpc.py",
+          "line": 187,
+          "method": "edit_post(postid, user, passwd, struct)",
+          "note": "编辑帖子"
+        },
+        {
+          "file": "lib/django_xmlrpc/views.py",
+          "line": 87,
+          "method": "raw_post_data",
+          "note": "原始 XML 请求体"
+        }
+      ],
+      "pattern_description": "(def \\w+\\(.*user.*passwd|struct\\[|fileObject\\[)",
+      "ast_matcher": "Custom matcher for XML-RPC dispatch parameters (project-specific)"
+    },
+    {
+      "id": "SP-009",
+      "name": "URL regex capture group",
+      "explanation": "Django urls.py 中的正则捕获组作为视图函数参数传入。捕获的内容来自 URL 路径，由客户端控制。若正则为 .+ 或 \\d+ 等宽泛模式，攻击者可注入任意字符串。",
+      "taint_level": "medium",
+      "instances_in_project": [
+        {
+          "file": "app/account/urls.py",
+          "line": 8,
+          "group": "(?P<key>.+)",
+          "note": "激活 key，.+ 匹配任意字符 → 反射 XSS"
+        },
+        {
+          "file": "app/wiki/urls.py",
+          "line": 47,
+          "group": "(?P<time>\\d+)",
+          "note": "时间戳，数字型，低风险"
+        }
+      ],
+      "pattern_description": "\\(\\?P<\\w+>",
+      "ast_matcher": "Not AST-detectable (URL config level); documented for manual review"
+    },
+    {
+      "id": "SP-010",
+      "name": "Session data (second-order source)",
+      "explanation": "Session 数据本身存储在服务端，但其值可能来自之前的用户输入（如 next 参数存入 session）。当 session 值被用于敏感操作（如重定向）时，它是二阶 source——原始 taint 跨越了请求边界。",
+      "taint_level": "medium",
+      "instances_in_project": [
+        {
+          "file": "app/account/views.py",
+          "line": 38,
+          "key": "login_redirect_url",
+          "note": "来自 GET['next'] → HttpResponseRedirect"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 65,
+          "key": "previous_url",
+          "note": "来自 HTTP_REFERER → redirect"
+        }
+      ],
+      "pattern_description": "request\\.session(\\.get\\(|\\[)",
+      "ast_matcher": "_match_attr_chain(node, \"request\", \"session\", \"get\") or subscript"
+    }
+  ],
+  "sink_patterns": [
+    {
+      "id": "SK-001",
+      "name": "os.system / os.popen with string formatting",
+      "category": "COMMAND_INJECTION",
+      "severity": "CRITICAL",
+      "explanation": "将变量通过 % 格式化嵌入 shell 命令。即使当前变量来源安全，此模式本身就是定时炸弹——任何后续修改都可能引入注入。os.system 使用 /bin/sh 解析，支持管道、重定向等 shell 元字符。",
+      "safe_alternative": "subprocess.run([cmd, arg1, arg2], shell=False)",
+      "instances_in_project": [
+        {
+          "file": "app/admin/views.py",
+          "line": 363,
+          "code": "os.system('killall -u %s' % user)",
+          "exploitable": false,
+          "note": "user 来自 whoami，当前不可控。但模式危险。"
+        }
+      ],
+      "pattern_description": "os\\.(system|popen)\\(.*%",
+      "ast_matcher": "_match_attr_chain(n, \"os\", \"system\")"
+    },
+    {
+      "id": "SK-002",
+      "name": "pickle.loads / pickle.load",
+      "category": "DESERIALIZATION",
+      "severity": "CRITICAL",
+      "explanation": "Python pickle 反序列化可执行任意代码。攻击者通过 __reduce__ 方法在 unpickling 时触发任意函数调用。即使有 HMAC 完整性校验，密钥泄露即等于 RCE。永远不要对不可信数据使用 pickle。",
+      "safe_alternative": "json.loads() 或 django.core.signing",
+      "instances_in_project": [
+        {
+          "file": "app/sessions/backends/base.py",
+          "line": 98,
+          "protected_by": "MD5+SECRET_KEY HMAC",
+          "exploitable_if": "SECRET_KEY 泄露"
+        },
+        {
+          "file": "app/sessions/models.py",
+          "line": 67,
+          "protected_by": "同上",
+          "exploitable_if": "SECRET_KEY 泄露"
+        }
+      ],
+      "pattern_description": "pickle\\.loads?\\(",
+      "ast_matcher": "_match_attr_chain(n, \"pickle\", \"loads\") or _match_attr_chain(n, \"pickle\", \"load\")"
+    },
+    {
+      "id": "SK-003",
+      "name": "Template |safe filter",
+      "category": "XSS",
+      "severity": "HIGH",
+      "explanation": "Django 模板的 |safe 过滤器禁用自动 HTML 转义。当被标记为 safe 的变量包含用户可控内容时，等同于直接将攻击者的 HTML/JS 注入页面。这是 Django 应用中最常见的 XSS 根因。",
+      "safe_alternative": "移除 |safe，或使用 bleach/nh3 清洗后再标记 safe",
+      "instances_in_project": [
+        {
+          "file": "templates/wiki/post.html",
+          "line": 12,
+          "variable": "post.body_html"
+        },
+        {
+          "file": "templates/wiki/topic.html",
+          "line": 54,
+          "variable": "topic.body_html"
+        },
+        {
+          "file": "templates/wiki/topic.html",
+          "line": 59,
+          "variable": "POST_HTML"
+        },
+        {
+          "file": "templates/wiki/replayAJAX.html",
+          "line": 16,
+          "variable": "post.body_html"
+        },
+        {
+          "file": "templates/wiki/editPostAJAX.html",
+          "line": 19,
+          "variable": "post.body_html"
+        },
+        {
+          "file": "templates/bbs/topic.html",
+          "line": 23,
+          "variable": "topic.body_html"
+        },
+        {
+          "file": "templates/bbs/topic.html",
+          "line": 30,
+          "variable": "p.body_html"
+        }
+      ],
+      "pattern_description": "\\|safe",
+      "ast_matcher": "Regex on .html templates: re.compile(r\"\\{\\{\\s*([\\w.]+)\\s*\\|\\s*safe\\s*\\}\\}\") — NOT Python AST (templates are not Python)"
+    },
+    {
+      "id": "SK-004",
+      "name": "HttpResponseRedirect with user input",
+      "category": "OPEN_REDIRECT",
+      "severity": "HIGH",
+      "explanation": "将用户可控的 URL 传给重定向响应。攻击者构造恶意链接使受害者从可信域名跳转到钓鱼站点。Django 提供 is_safe_url()（1.x）/ url_has_allowed_host_and_scheme()（2.x+）进行校验。",
+      "safe_alternative": "django.utils.http.is_safe_url(url, allowed_hosts={request.get_host()})",
+      "instances_in_project": [
+        {
+          "file": "app/account/views.py",
+          "line": 38,
+          "source": "session['login_redirect_url']"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 60,
+          "source": "GET['next']"
+        },
+        {
+          "file": "app/admin/views.py",
+          "lines": [
+            134,
+            192,
+            257,
+            354
+          ],
+          "source": "HTTP_REFERER"
+        }
+      ],
+      "pattern_description": "HttpResponseRedirect\\(.*(request\\.|session|referer|next)",
+      "ast_matcher": "isinstance(n.func, ast.Name) and n.func.id == \"HttpResponseRedirect\""
+    },
+    {
+      "id": "SK-005",
+      "name": "HttpResponse with string formatting (% or +)",
+      "category": "XSS",
+      "severity": "HIGH",
+      "explanation": "将用户输入通过字符串格式化嵌入 HTTP 响应体。Django 的 HttpResponse 不会自动转义内容，因此 <script> 等标签会被浏览器原样执行。",
+      "safe_alternative": "django.utils.html.escape() 后再嵌入，或使用模板渲染",
+      "instances_in_project": [
+        {
+          "file": "app/account/views.py",
+          "line": 102,
+          "code": "'<h1>错误的 Key ： %s </h1>' % key"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 208,
+          "code": "同模式，password reset"
+        },
+        {
+          "file": "app/account/views.py",
+          "line": 213,
+          "code": "email reflected in HTML"
+        },
+        {
+          "file": "app/admin/views.py",
+          "line": 400,
+          "code": "form.errors reflected unescaped"
+        }
+      ],
+      "pattern_description": "HttpResponse(Forbidden|Redirect)?\\(.*(%|\\+).*request",
+      "ast_matcher": "isinstance(n.func, ast.Name) and n.func.id in (\"HttpResponse\", \"HttpResponseForbidden\")"
+    },
+    {
+      "id": "SK-006",
+      "name": "Script injection in upload response",
+      "category": "XSS",
+      "severity": "HIGH",
+      "explanation": "文件上传响应中包含 <script> 标签用于 iframe 回调，文件名等用户输入被 % 格式化插入 JS 字符串中。攻击者上传特制文件名可闭合引号注入任意 JS。",
+      "safe_alternative": "json.dumps() 序列化所有插入 JS 的值",
+      "instances_in_project": [
+        {
+          "file": "app/ydata/views.py",
+          "lines": [
+            91,
+            95
+          ],
+          "code": "'<script>parent.AfterSubmit(\"%s\",\"%s\",...)</script>' % (id, f.name)"
+        },
+        {
+          "file": "app/ylab/views.py",
+          "line": 33,
+          "code": "同模式，无鉴权上传"
+        }
+      ],
+      "pattern_description": "HttpResponse.*<script>.*%",
+      "ast_matcher": "See taint_analyzer.py matchers (pattern: HttpResponse.*<script>.*%)"
+    },
+    {
+      "id": "SK-007",
+      "name": "File write with user-controlled path",
+      "category": "PATH_TRAVERSAL",
+      "severity": "HIGH",
+      "explanation": "以写入模式打开文件，路径中包含用户可控组件（如上传文件名）。若未调用 os.path.basename() 或未验证最终路径在预期目录内，攻击者可通过 ../../ 写入任意位置。",
+      "safe_alternative": "os.path.basename(name) + 验证 realpath 在允许目录内",
+      "instances_in_project": [
+        {
+          "file": "app/ydata/views.py",
+          "line": 82,
+          "sanitized": false,
+          "note": "f.name 未 basename → 路径遍历"
+        },
+        {
+          "file": "app/ydata/forms.py",
+          "line": 64,
+          "sanitized": false,
+          "note": "memfile.name 写入"
+        },
+        {
+          "file": "lib/ylinux_xmlrpc.py",
+          "line": 124,
+          "sanitized": true,
+          "note": "使用了 os.path.basename()"
+        }
+      ],
+      "pattern_description": "open\\(.*\\+.*\\)|file\\(.*['\\\"]w",
+      "ast_matcher": "See taint_analyzer.py matchers (pattern: open\\(.*\\+.*\\)|file\\(.*['\\\"]w)"
+    },
+    {
+      "id": "SK-008",
+      "name": "send_mail with user content",
+      "category": "EMAIL_INJECTION",
+      "severity": "MEDIUM",
+      "explanation": "将用户输入作为邮件主题/内容/发件人发送。可能导致邮件头注入、开放中继（垃圾邮件）、钓鱼邮件。",
+      "safe_alternative": "验证发件人域名、限制发送频率、添加 CAPTCHA",
+      "instances_in_project": [
+        {
+          "file": "app/home/views.py",
+          "line": 46,
+          "note": "联系表单 → 无速率限制"
+        },
+        {
+          "file": "app/admin/views.py",
+          "line": 396,
+          "note": "管理员群发邮件"
+        },
+        {
+          "file": "app/admin/views.py",
+          "line": 474,
+          "note": "EmailMessage.send()"
+        }
+      ],
+      "pattern_description": "send_mail\\(|EmailMessage",
+      "ast_matcher": "See taint_analyzer.py matchers (pattern: send_mail\\(|EmailMessage)"
+    },
+    {
+      "id": "SK-009",
+      "name": "eval / exec / __import__",
+      "category": "CODE_EXECUTION",
+      "severity": "CRITICAL",
+      "explanation": "动态执行代码或导入模块。若参数包含用户输入，等同于完全的远程代码执行。",
+      "safe_alternative": "避免使用；若必须，用白名单严格限制",
+      "instances_in_project": [
+        {
+          "file": "lib/django_xmlrpc/views.py",
+          "line": 134,
+          "func": "__import__",
+          "note": "动态加载 XML-RPC 方法模块，模块名来自配置非用户输入"
+        }
+      ],
+      "pattern_description": "\\b(eval|exec|__import__)\\(",
+      "ast_matcher": "See taint_analyzer.py matchers (pattern: \\b(eval|exec|__import__)\\()"
+    },
+    {
+      "id": "SK-010",
+      "name": "cursor.execute with string formatting",
+      "category": "SQL_INJECTION",
+      "severity": "CRITICAL",
+      "explanation": "将变量通过字符串格式化嵌入 SQL 语句。与参数化查询 cursor.execute(sql, [params]) 不同，格式化后的 SQL 无法区分代码和数据，攻击者可注入任意 SQL。注意：cursor.execute(sql, [params]) 是安全的，不应标记。",
+      "safe_alternative": "cursor.execute('SELECT ... WHERE id=%s', [user_id])",
+      "instances_in_project": [],
+      "note": "ylinux_old 中未发现直接的 SQL 注入。account/backends.py:57 使用了参数化查询（安全）。",
+      "pattern_description": "cursor\\.execute\\(.*(%|\\+|format)",
+      "ast_matcher": "isinstance(n.func, ast.Name) and n.func.id == \"exec\""
+    },
+    {
+      "id": "SK-011",
+      "name": "mark_safe()",
+      "category": "XSS",
+      "severity": "HIGH",
+      "explanation": "Django 的 mark_safe() 等价于模板中的 |safe，告诉引擎不要转义。在 Python 代码中使用比模板中更隐蔽。",
+      "safe_alternative": "format_html() 或先 escape 再 mark_safe",
+      "instances_in_project": [],
+      "pattern_description": "mark_safe\\(",
+      "ast_matcher": "isinstance(n.func, ast.Name) and n.func.id == \"mark_safe\""
+    },
+    {
+      "id": "SK-012",
+      "name": "yaml.load without SafeLoader",
+      "category": "DESERIALIZATION",
+      "severity": "HIGH",
+      "explanation": "yaml.load() 默认允许任意 Python 对象构造，等同于 pickle。应使用 yaml.safe_load()。",
+      "safe_alternative": "yaml.safe_load()",
+      "instances_in_project": [],
+      "pattern_description": "yaml\\.load\\([^)]*\\)(?!.*Loader)",
+      "ast_matcher": "See taint_analyzer.py matchers (pattern: yaml\\.load\\([^)]*\\)(?!.*Loader))"
+    }
+  ],
+  "propagation_patterns": [
+    {
+      "id": "PP-001",
+      "name": "markup='none' bypass chain",
+      "description": "Post.save() 中 markup='none' 分支跳过 HTML 清洗：ylinux_text_filter(body) → Markdown.convert(no safe_mode) → body_html → |safe template",
+      "source_pattern": "SP-001/SP-005",
+      "sink_pattern": "SK-003",
+      "criticality": "CRITICAL",
+      "explanation": "这是 ylinux_old 最核心的漏洞传播链。replayAJAX 和 AddPostForm 始终设置 markup='none'，使得几乎所有用户帖子内容都走不安全路径。ylinux_text_filter 只做 [A:ID] 标记替换，完全不转义 HTML。Markdown.convert() 在无 safe_mode 时保留原始 HTML。最终 body_html 在 6 个模板中以 |safe 渲染。",
+      "code_flow": "request.POST['body'] → Post(markup='none', body=...) → Post.save() → ylinux_text_filter(body) [NO ESCAPE] → Markdown.convert() [NO safe_mode] → self.body_html → {{ post.body_html|safe }}"
+    },
+    {
+      "id": "PP-002",
+      "name": "String formatting propagation (% operator)",
+      "description": "tainted_var 通过 '...%s...' % tainted_var 传播到新的字符串中，taint 保留",
+      "criticality": "HIGH",
+      "explanation": "Python % 格式化不会转义任何内容，tainted 数据原样嵌入结果字符串。若结果被用作 SQL/HTML/shell 命令，漏洞成立。",
+      "code_flow": "user_input → '...%s...' % user_input → sink_function(result)"
+    },
+    {
+      "id": "PP-003",
+      "name": "String concatenation propagation (+)",
+      "description": "tainted_var 通过 'prefix' + tainted_var 传播",
+      "criticality": "HIGH",
+      "explanation": "与 % 格式化同理，拼接不转义。常见于路径构造和 HTML 生成。",
+      "code_flow": "f.name → str(id) + '-' + f.name → os.path.join(..., result)"
+    },
+    {
+      "id": "PP-004",
+      "name": "Variable assignment propagation",
+      "description": "x = tainted_var 使 x 也成为 tainted",
+      "criticality": "MEDIUM",
+      "explanation": "最基本的传播方式。分析器需要跟踪变量重命名以避免丢失 taint。"
+    },
+    {
+      "id": "PP-005",
+      "name": "Session storage cross-request propagation",
+      "description": "tainted 数据存入 session，在后续请求中取出使用",
+      "criticality": "HIGH",
+      "explanation": "跨请求传播是 intra-procedural 分析的盲区。ylinux_old 中 next 参数存入 session 后在登录成功后用于重定向，形成跨请求开放重定向链。",
+      "code_flow": "GET['next'] → session['login_redirect_url'] → [新请求] → HttpResponseRedirect(session value)"
+    },
+    {
+      "id": "PP-006",
+      "name": "Model field storage propagation",
+      "description": "tainted 数据存入数据库字段，后续读取时仍为 tainted",
+      "criticality": "HIGH",
+      "explanation": "存储型攻击的核心传播机制。用户输入 → Model.field → DB → 后续查询 → 模板渲染。ylinux_old 中 Post.body_html 存储了未清洗的 HTML，每次查看帖子都触发 XSS。"
+    },
+    {
+      "id": "PP-007",
+      "name": "ylinux_text_filter HTML injection",
+      "description": "附件名/主题名通过 [A:ID]/[W:ID] 标记替换嵌入 HTML，未转义",
+      "criticality": "HIGH",
+      "explanation": "自定义过滤器将引用标记替换为 HTML 链接/图片标签时，直接使用数据库中的附件名/主题名作为 alt/href 属性值，未做 HTML 实体转义。若这些名称包含引号或标签，可突破属性上下文注入脚本。",
+      "code_flow": "Attachment.name='<img src=x onerror=alert(1)>' → [A:123] in post → ylinux_text_filter → '<a><img alt=\"<img src=x onerror=alert(1)>\"/></a>' → |safe → XSS"
+    },
+    {
+      "id": "PP-008",
+      "name": "encode/decode does NOT sanitize",
+      "description": ".encode('utf8') / .decode() / str() / unicode() 不改变 taint 状态",
+      "criticality": "MEDIUM",
+      "explanation": "编码转换只改变字节表示，不移除危险字符。开发者常误以为 encode 能防注入，实际上 '<script>'.encode('utf8') 仍然是 b'<script>'。"
+    }
+  ],
+  "sanitizer_patterns": [
+    {
+      "id": "SA-001",
+      "name": "Markdown(safe_mode='escape')",
+      "description": "将所有 HTML 标签转义为实体",
+      "effectiveness": "HIGH",
+      "limitation": "仅在 markup='markdown' 分支生效！markup='none' 完全跳过。",
+      "code": "Markdown(self.body, safe_mode='escape').convert(...)"
+    },
+    {
+      "id": "SA-002",
+      "name": "os.path.basename()",
+      "description": "剥离路径中的目录组件，只保留文件名",
+      "effectiveness": "HIGH for PATH_TRAVERSAL",
+      "limitation": "仅在 XML-RPC 上传中使用，HTTP 上传未使用！",
+      "code": "target = os.path.join(MEDIA_ROOT, os.path.basename(filename))"
+    },
+    {
+      "id": "SA-003",
+      "name": "Parameterized SQL query",
+      "description": "cursor.execute(sql, [params]) 将参数与 SQL 分离",
+      "effectiveness": "HIGH for SQL_INJECTION",
+      "limitation": "无。这是 SQL 注入的完整防护。",
+      "code": "cursor.execute('SELECT ... WHERE id=%s', [user_id])"
+    },
+    {
+      "id": "SA-004",
+      "name": "@login_required decorator",
+      "description": "要求用户已登录才能访问视图",
+      "effectiveness": "HIGH for UNAUTHORIZED_ACCESS",
+      "limitation": "不防已登录用户的攻击（XSS/注入/越权）",
+      "code": "@login_required\ndef my_view(request): ..."
+    },
+    {
+      "id": "SA-005",
+      "name": "Ownership check (obj.user == request.user)",
+      "description": "验证当前用户是资源所有者",
+      "effectiveness": "HIGH for IDOR",
+      "limitation": "editPostAJAX 缺失此检查！",
+      "code": "if topic.user != request.user: return HttpResponseForbidden()"
+    },
+    {
+      "id": "SA-006",
+      "name": "Form validation (is_valid + cleaned_data)",
+      "description": "Django Form 格式验证",
+      "effectiveness": "MEDIUM",
+      "limitation": "只验证格式（邮箱/数字/长度），不做 XSS/注入防护。CharField 的 cleaned_data 仍含原始 HTML。",
+      "code": "if form.is_valid(): data = form.cleaned_data['field']"
+    },
+    {
+      "id": "SA-007",
+      "name": "RegexField whitelist",
+      "description": "用正则白名单限制输入字符集",
+      "effectiveness": "HIGH",
+      "limitation": "仅对匹配的字段有效",
+      "code": "username = RegexField(r'^\\w+$', max_length=30)"
+    },
+    {
+      "id": "SA-008",
+      "name": "int()/float() type casting",
+      "description": "将字符串转为数字，消除注入可能",
+      "effectiveness": "HIGH for numeric params",
+      "limitation": "需处理 ValueError；ylinux_old 中部分未处理",
+      "code": "page = int(request.GET.get('page', 1))"
+    },
+    {
+      "id": "SA-009",
+      "name": "get_object_or_404",
+      "description": "安全获取对象，不存在则返回 404",
+      "effectiveness": "HIGH for IDOR + INFO_DISCLOSURE",
+      "limitation": "无",
+      "code": "topic = get_object_or_404(Topic, pk=topic_id)"
+    },
+    {
+      "id": "SA-010",
+      "name": "MD5+SECRET_KEY HMAC (session integrity)",
+      "description": "用 HMAC 校验 session 数据未被篡改",
+      "effectiveness": "MEDIUM",
+      "limitation": "SECRET_KEY 泄露则完全失效。且 MD5 已被破解。",
+      "code": "hash = md5_constructor(pickled + SECRET_KEY).hexdigest()"
+    }
+  ],
+  "statistics": {
+    "total_source_patterns": 10,
+    "total_sink_patterns": 12,
+    "total_propagation_patterns": 8,
+    "total_sanitizer_patterns": 10,
+    "total_project_instances": 67,
+    "critical_chains": 2,
+    "high_chains": 3
+  }
+}
