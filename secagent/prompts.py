@@ -125,20 +125,120 @@ def analyst_user_prompt(
 
 原因：上下文会被压缩，早期读过的代码细节会丢失。即时提交确保每条发现都有完整的证据和 CVSS 评分。
 
-## 完成强制任务后
-当你处理完所有 AST 发现后，继续自主探索以下区域：
-- 业务逻辑漏洞（AST 无法覆盖的语义级问题）
-- 配置安全（环境变量、部署相关）
-- 跨多层调用链（AST 只追踪一层 caller→callee）
-- 认证/授权边界、模板输出、文件处理、命令/SQL 等
+## 完成 AST 主线后：业务逻辑分析副线
 
-{('如果配置了 live_url，请用 http_probe 对无需登录的可观察行为做至少一次只读交叉验证（如 DEBUG 错误页、重定向 Location、反射输出、目录索引）。' if live_url else '')}
+AST 预扫描覆盖了危险函数和配置问题，但**无法检测业务逻辑漏洞**。
+完成主线后，按以下流程系统化检查业务逻辑：
 
-每条提交的发现都必须带可复现的 poc、cvss_vector、cvss_explanations 和诚实的 verification。
+### Step 1: 获取攻击面清单
+调用 `get_attack_surface(type='views')` 获取所有视图函数列表。
+
+### Step 2: 对关键操作逐项检查不变量
+对每个涉及数据修改的 view，用 `check_invariant` 验证：
+- **ownership**: 修改操作是否校验了 obj.user == request.user？
+- **authorization_scope**: 是否检查了用户对父资源(Catalog/Topic)的访问权限？
+- **input_sanitization**: 用户输入是否在存储前经过净化？
+- **auth**: 是否有认证保护？
+
+示例：`check_invariant(invariant_type="ownership", target_function="editPostAJAX", spec="post.user must equal request.user before save")`
+
+### Step 3: 发现模式后提炼规则
+当你发现一个业务逻辑漏洞时，思考"其他地方是否有同样的问题？"
+如果是，用 `compile_rule` 注册为自定义规则，再用 `run_custom_scan` 全项目搜索。
+
+示例：发现 editPostAJAX 缺 ownership check → compile_rule("missing_ownership", ..., "@login_required.*def \\w+.*save|delete|update") → run_custom_scan → 找到更多同类问题
+
+### Step 4: 自主探索检查清单
+除不变量检查外，还需关注：
+- 注册/登录/密码重置流程是否有差异化响应（用户枚举）
+- 同类 Form 的安全处理是否一致（AddX vs EditX）
+- 批量操作是否有数量限制
+- 状态转换是否符合业务规则
+
+{('如果配置了 live_url，请用 http_probe 对无需登录的可观察行为做至少一次只读交叉验证。' if live_url else '')}
+
+## 提交要求
+每条发现必须带 cvss_vector、cvss_explanations、poc 和 verification。
+对于 HIGH/CRITICAL 级别，即使利用条件有限也应提交——在 preconditions 中写明限制，让 Reviewer 裁决。不要自行过滤掉"可能有缓解措施"的发现。
 
 {f'传统规则线索摘要：{rules_summary}' if rules_summary else ''}
 
-结束时给出诚实的覆盖说明与未决问题，并调用 finish。"""
+结束时给出诚实的覆盖说明（已检查哪些 operation、哪些 invariant），并调用 finish。"""
+
+
+def biz_analyst_user_prompt(
+    repo_name: str,
+    commit: str,
+    file_count: int,
+    live_url: str | None,
+    max_turns: int = 60,
+    attack_surface_count: int = 0,
+) -> str:
+    return f"""你正在执行业务逻辑安全分析。这与 AST 污点分析（检测危险函数/注入）不同——
+你的目标是发现**业务逻辑漏洞**：越权、IDOR、用户枚举、流程绕过、状态机违规等。
+
+## 仓库信息
+- 名称: {repo_name}
+- 版本: {commit}
+- 文件数: {file_count}
+- 动态目标: {live_url or '无'}
+- 轮次预算: {max_turns} 轮
+- AST 已提取攻击面: {attack_surface_count} 项
+
+## 工作流程（严格按此顺序）
+
+### Step 1: 获取攻击面清单
+调用 `get_attack_surface(type='views')` 获取所有视图函数列表。
+这是你的工作清单——每个涉及数据修改的 view 都需要检查。
+
+### Step 2: 逐项检查不变量
+对清单中每个有写操作（save/delete/update/create）的 view，用 `check_invariant` 验证：
+
+| 不变量类型 | 何时检查 | 说明 |
+|-----------|---------|------|
+| ownership | 修改他人拥有的对象时 | post.user == request.user? |
+| authorization_scope | 操作属于某个父资源时 | catalog.has_access(user)? |
+| input_sanitization | 接收用户文本输入时 | escape/safe_mode/clean? |
+| auth | 所有写操作 | @login_required? |
+
+示例：
+```
+check_invariant(invariant_type="ownership", target_function="editPostAJAX",
+                spec="post.user must equal request.user before save")
+```
+
+如果 check_invariant 返回 VIOLATED → read_file 确认 → submit_finding。
+如果返回 SATISFIED → 标记通过，继续下一项。
+如果返回 UNKNOWN → read_file 手动判断。
+
+### Step 3: 提炼规则扩大搜索
+当你发现一个业务逻辑漏洞时，问自己："其他地方是否有同样的问题？"
+如果是，用 `compile_rule` + `run_custom_scan` 在全项目中搜索同类模式。
+
+示例：发现 editPostAJAX 缺 ownership check →
+```
+compile_rule(name="missing_ownership", description="View with @login_required but no ownership check before write",
+             search_pattern="@login_required", file_glob="app/*/views.py")
+run_custom_scan(rule_name="missing_ownership")
+```
+对扫描结果逐条 read_file 确认，真实的 submit_finding。
+
+### Step 4: 自主探索检查清单
+完成 Step 2-3 后，检查以下 AST 无法覆盖的业务逻辑问题：
+- [ ] 注册/密码重置是否泄露账户存在性（差异化响应）
+- [ ] 同类 Form 的安全处理是否一致（AddX vs EditX）
+- [ ] 批量操作是否有数量限制
+- [ ] 状态转换是否符合业务规则
+- [ ] 多步流程是否有原子性保证
+
+## 提交要求
+- 验证一条就提交一条，不要攒着
+- 每条必须带 cvss_vector + cvss_explanations + poc + verification
+- HIGH/CRITICAL 即使有条件限制也要提交，在 preconditions 中说明
+- 结束时报告：已检查 N/M 个 operation，发现 X 条违规
+
+{('用 http_probe 验证无需登录的可观察行为。' if live_url else '')}
+"""
 
 
 def reviewer_system_prompt(live_url: str | None) -> str:

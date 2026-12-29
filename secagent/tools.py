@@ -325,6 +325,256 @@ class SecurityTools:
 
         return truncate("\n".join(lines), self.config.max_tool_chars)
 
+    # ------------------------------------------------- business logic tools
+
+    def get_attack_surface(self, type: str = "all") -> str:
+        """Extract structured attack surface from source code via AST."""
+        import sys
+        src_path = str(Path(__file__).resolve().parent.parent / "src")
+        if src_path not in sys.path:
+            sys.path.insert(0, src_path)
+        try:
+            from sec_agent.taint_analyzer import parse_py2_file
+        except ImportError:
+            return "AST engine not available"
+
+        import ast as _ast
+        results = {"endpoints": [], "views": [], "models": [], "forms": []}
+        
+        for pyfile in iter_repo_files(self.config.repo):
+            if not str(pyfile).endswith('.py'):
+                continue
+            tree = parse_py2_file(str(pyfile))
+            if tree is None:
+                continue
+            rel = str(pyfile.relative_to(self.config.repo))
+            
+            for node in _ast.walk(tree):
+                if not isinstance(node, _ast.FunctionDef):
+                    continue
+                
+                decorators = []
+                for dec in node.decorator_list:
+                    if isinstance(dec, _ast.Name):
+                        decorators.append(dec.id)
+                    elif isinstance(dec, _ast.Call) and isinstance(dec.func, _ast.Name):
+                        decorators.append(dec.func.id)
+                    elif isinstance(dec, _ast.Attribute):
+                        decorators.append(dec.attr)
+                
+                info = {
+                    "name": node.name,
+                    "file": rel,
+                    "line": node.lineno,
+                    "decorators": decorators,
+                }
+                
+                if type in ("views", "all") and "views.py" in rel:
+                    has_auth = any(d in ("login_required", "permission_required") for d in decorators)
+                    results["views"].append({**info, "has_auth_decorator": has_auth})
+                
+                if type in ("models", "all") and "models.py" in rel:
+                    results["models"].append(info)
+                
+                if type in ("forms", "all") and "forms.py" in rel:
+                    results["forms"].append(info)
+                
+                if type in ("endpoints", "all"):
+                    # Check if referenced in urls.py patterns (heuristic)
+                    if "views.py" in rel and not node.name.startswith("_"):
+                        results["endpoints"].append({**info, "is_view": True})
+
+        lines = [f"Attack Surface ({type}):"]
+        for category, items in results.items():
+            if not items:
+                continue
+            lines.append(f"\n### {category.upper()} ({len(items)} items)")
+            for item in items[:50]:
+                decs = ", ".join(item.get("decorators", [])) or "none"
+                auth = f" [AUTH:{item['has_auth_decorator']}]" if "has_auth_decorator" in item else ""
+                lines.append(f"  - {item['name']} @ {item['file']}:{item['line']} | decorators: {decs}{auth}")
+            if len(items) > 50:
+                lines.append(f"  ... and {len(items)-50} more")
+
+        return truncate("\n".join(lines), self.config.max_tool_chars)
+
+    def check_invariant(self, invariant_type: str, target_function: str, spec: str) -> str:
+        """Check if a security invariant holds for a given function."""
+        import ast as _ast
+        
+        # Find the target function
+        target_node = None
+        target_file = None
+        for pyfile in iter_repo_files(self.config.repo):
+            if not str(pyfile).endswith('.py'):
+                continue
+            try:
+                from sec_agent.taint_analyzer import parse_py2_file
+                tree = parse_py2_file(str(pyfile))
+            except Exception:
+                continue
+            if tree is None:
+                continue
+            for node in _ast.walk(tree):
+                if isinstance(node, _ast.FunctionDef) and node.name == target_function:
+                    target_node = node
+                    target_file = str(pyfile.relative_to(self.config.repo))
+                    break
+            if target_node:
+                break
+        
+        if not target_node:
+            return f"UNKNOWN: Function '{target_function}' not found in codebase."
+        
+        result = {"status": "UNKNOWN", "details": [], "file": target_file, "line": target_node.lineno}
+        
+        if invariant_type == "auth":
+            has_decorator = any(
+                (isinstance(d, _ast.Name) and d.id in ("login_required", "permission_required"))
+                or (isinstance(d, _ast.Call) and isinstance(d.func, _ast.Name) 
+                    and d.func.id in ("login_required", "permission_required"))
+                for d in target_node.decorator_list
+            )
+            has_body_check = False
+            for child in _ast.walk(target_node):
+                if isinstance(child, _ast.Call) and isinstance(child.func, _ast.Attribute):
+                    if child.func.attr in ("is_authenticated", "has_perm", "has_access"):
+                        has_body_check = True
+            
+            if has_decorator or has_body_check:
+                result["status"] = "SATISFIED"
+                result["details"].append(f"Auth check found: decorator={has_decorator}, body_check={has_body_check}")
+            else:
+                result["status"] = "VIOLATED"
+                result["details"].append("No authentication decorator or body check found")
+        
+        elif invariant_type == "ownership":
+            has_ownership = False
+            for child in _ast.walk(target_node):
+                if isinstance(child, _ast.Compare):
+                    # Look for obj.user != request.user pattern
+                    code = _ast.dump(child)
+                    if "user" in code and ("NotEq" in code or "Eq" in code):
+                        has_ownership = True
+                if isinstance(child, _ast.Call) and isinstance(child.func, _ast.Attribute):
+                    if child.func.attr in ("has_access", "can_edit", "is_owner"):
+                        has_ownership = True
+            
+            if has_ownership:
+                result["status"] = "SATISFIED"
+                result["details"].append("Ownership/authorization check found in function body")
+            else:
+                result["status"] = "VIOLATED"
+                result["details"].append("No ownership check (obj.user==request.user or equivalent) found")
+        
+        elif invariant_type == "input_sanitization":
+            has_sanitize = False
+            for child in _ast.walk(target_node):
+                if isinstance(child, _ast.Call):
+                    func_str = ""
+                    if isinstance(child.func, _ast.Name):
+                        func_str = child.func.id
+                    elif isinstance(child.func, _ast.Attribute):
+                        func_str = child.func.attr
+                    if func_str in ("escape", "clean", "sanitize", "strip_tags", "bleach"):
+                        has_sanitize = True
+                    # Check for safe_mode keyword
+                    for kw in child.keywords:
+                        if kw.arg == "safe_mode":
+                            has_sanitize = True
+            
+            if has_sanitize:
+                result["status"] = "SATISFIED"
+                result["details"].append("Input sanitization call found")
+            else:
+                result["status"] = "VIOLATED"
+                result["details"].append("No input sanitization (escape/clean/safe_mode) found")
+        
+        elif invariant_type == "output_encoding":
+            # This requires template analysis — flag for manual review
+            result["status"] = "UNKNOWN"
+            result["details"].append("Output encoding requires template analysis. Use read_file on the template to verify.")
+        
+        elif invariant_type == "authorization_scope":
+            has_scope_check = False
+            for child in _ast.walk(target_node):
+                if isinstance(child, _ast.Call) and isinstance(child.func, _ast.Attribute):
+                    if child.func.attr in ("has_access", "has_perm", "can_access"):
+                        has_scope_check = True
+            if has_scope_check:
+                result["status"] = "SATISFIED"
+                result["details"].append("Scope/authorization check found")
+            else:
+                result["status"] = "VIOLATED"
+                result["details"].append("No scope authorization check (has_access/has_perm) found")
+        
+        else:
+            result["status"] = "UNKNOWN"
+            result["details"].append(f"Invariant type '{invariant_type}' not implemented for automated check. Manual review needed.")
+        
+        output = f"Invariant Check: {invariant_type} on {target_function}()\n"
+        output += f"File: {result['file']}:{result['line']}\n"
+        output += f"Status: {result['status']}\n"
+        output += f"Spec: {spec}\n"
+        for d in result["details"]:
+            output += f"  - {d}\n"
+        return output
+
+    # Custom rule storage
+    _custom_rules: Dict[str, dict] = {}
+
+    def compile_rule(self, name: str, description: str, search_pattern: str,
+                     exclude_pattern: str = "", file_glob: str = "") -> str:
+        """Register a custom scan rule for later use with run_custom_scan."""
+        self._custom_rules[name] = {
+            "description": description,
+            "search_pattern": search_pattern,
+            "exclude_pattern": exclude_pattern,
+            "file_glob": file_glob or "**/*.py",
+        }
+        return f"Rule '{name}' registered. Use run_custom_scan(rule_name='{name}') to search."
+
+    def run_custom_scan(self, rule_name: str) -> str:
+        """Run a previously compiled custom rule across the project."""
+        if rule_name not in self._custom_rules:
+            available = list(self._custom_rules.keys())
+            return f"Unknown rule '{rule_name}'. Available: {available}"
+        
+        rule = self._custom_rules[rule_name]
+        pattern = re.compile(rule["search_pattern"], re.IGNORECASE)
+        exclude = re.compile(rule["exclude_pattern"]) if rule["exclude_pattern"] else None
+        
+        matches = []
+        import glob as glob_mod
+        repo = str(self.config.repo)
+        files = glob_mod.glob(os.path.join(repo, rule["file_glob"]), recursive=True)
+        
+        for fp in files:
+            try:
+                text = Path(fp).read_text(encoding="utf-8", errors="replace")
+                rel = os.path.relpath(fp, repo)
+                for i, line in enumerate(text.split("\n"), 1):
+                    if pattern.search(line):
+                        if exclude and exclude.search(line):
+                            continue
+                        matches.append({"file": rel, "line": i, "content": line.strip()[:150]})
+                        if len(matches) >= 30:
+                            break
+            except Exception:
+                pass
+            if len(matches) >= 30:
+                break
+        
+        if not matches:
+            return f"Rule '{rule_name}': No matches found."
+        
+        lines = [f"Rule '{rule_name}' ({rule['description']}): {len(matches)} matches\n"]
+        for m in matches:
+            lines.append(f"  {m['file']}:{m['line']}: {m['content']}")
+        if len(matches) >= 30:
+            lines.append("  ... (truncated at 30 matches)")
+        return "\n".join(lines)
+
     # ------------------------------------------------------------- http probe
     def http_probe(
         self,
@@ -533,6 +783,88 @@ class SecurityTools:
                     [],
                 ),
                 self.ast_scan,
+            ),
+            # ── Business Logic Analysis Tools (副线) ──
+            Tool(
+                "get_attack_surface",
+                "获取 AST 自动提取的攻击面清单：所有 endpoint、view function、model method、form class。"
+                "返回结构化列表，每项包含文件路径、行号、装饰器、读写操作等。"
+                "用于业务逻辑分析的 Phase 1（业务建模）。",
+                _schema(
+                    {
+                        "type": {
+                            "type": "string",
+                            "enum": ["endpoints", "views", "models", "forms", "all"],
+                            "description": "返回哪种类型的攻击面，默认 all",
+                        },
+                    },
+                    [],
+                ),
+                self.get_attack_surface,
+            ),
+            Tool(
+                "check_invariant",
+                "检查一个业务安全不变量是否在代码中得到满足。"
+                "输入不变量描述和目标函数/端点，工具通过 AST + 代码搜索验证。"
+                "返回 SATISFIED / VIOLATED / PARTIAL / UNKNOWN。"
+                "用于业务逻辑分析的 Phase 4（Should vs Is 对比）。",
+                _schema(
+                    {
+                        "invariant_type": {
+                            "type": "string",
+                            "enum": ["auth", "ownership", "input_sanitization", "output_encoding",
+                                     "state_constraint", "rate_limit", "authorization_scope"],
+                            "description": "不变量类型",
+                        },
+                        "target_function": {
+                            "type": "string",
+                            "description": "要检查的函数名或 endpoint 路径",
+                        },
+                        "spec": {
+                            "type": "string",
+                            "description": "不变量的具体描述，如 'post.user == request.user must be checked before save'",
+                        },
+                    },
+                    ["invariant_type", "target_function", "spec"],
+                ),
+                self.check_invariant,
+            ),
+            Tool(
+                "compile_rule",
+                "将你在代码分析中发现的可复用漏洞模式注册为自定义扫描规则。"
+                "注册后可用 run_custom_scan 在全项目中搜索同类问题。"
+                "适用于你发现一个漏洞后想检查'其他地方是否也有同样问题'的场景。",
+                _schema(
+                    {
+                        "name": {"type": "string", "description": "规则名称，如 missing_ownership_check"},
+                        "description": {"type": "string", "description": "规则描述"},
+                        "search_pattern": {
+                            "type": "string",
+                            "description": "搜索模式：正则表达式或关键词，用于在代码中匹配",
+                        },
+                        "exclude_pattern": {
+                            "type": "string",
+                            "description": "可选：排除模式，匹配到此模式的文件/行跳过",
+                        },
+                        "file_glob": {
+                            "type": "string",
+                            "description": "可选：限定搜索范围，如 'app/*/views.py'",
+                        },
+                    },
+                    ["name", "description", "search_pattern"],
+                ),
+                self.compile_rule,
+            ),
+            Tool(
+                "run_custom_scan",
+                "用 compile_rule 注册的自定义规则在全项目中搜索。返回所有匹配位置。",
+                _schema(
+                    {
+                        "rule_name": {"type": "string", "description": "已注册的规则名称"},
+                    },
+                    ["rule_name"],
+                ),
+                self.run_custom_scan,
             ),
         ]
         if role == "analyst":

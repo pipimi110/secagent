@@ -13,7 +13,7 @@ from . import __version__
 from .config import Config
 from .runner import rerender_report, run_pipeline
 from .rules import scan_rules
-from .unified_runner import run_unified_pipeline
+from .unified_runner import run_main_pipeline, run_biz_pipeline, run_unified_pipeline
 
 
 def load_dotenv(path: Path) -> None:
@@ -65,11 +65,11 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--env-file", default=".env", help="可选 .env 文件（默认 .env）")
         sp.add_argument("--verbose", action="store_true", help="实时打印工具调用")
 
-    runp = sub.add_parser("run", help="运行完整闭环：分析 → 独立复核 → 报告")
+    runp = sub.add_parser("run", help="运行安全分析：分析 → 独立复核 → 报告")
     add_common(runp)
     runp.add_argument("--no-review", action="store_true", help="跳过独立复核")
-    runp.add_argument("--unified", action="store_true",
-                      help="统一模式：先跑 AST 静态分析（~250ms），再将结果作为高优先级线索注入 LLM Agent")
+    runp.add_argument("--mode", choices=["main", "biz", "unified"], default="unified",
+                      help="运行模式: main=AST主线, biz=业务逻辑副线, unified=两者合并 (默认 unified)")
 
     anp = sub.add_parser("analyze", help="只运行分析端，不做复核")
     add_common(anp)
@@ -139,10 +139,13 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     try:
         config = _config_from_args(args)
-        if getattr(args, "unified", False):
-            result = run_unified_pipeline(config, verbose=args.verbose)
+        mode = getattr(args, "mode", "unified")
+        if mode == "main":
+            result = run_main_pipeline(config, verbose=args.verbose)
+        elif mode == "biz":
+            result = run_biz_pipeline(config, verbose=args.verbose)
         else:
-            result = run_pipeline(config, verbose=args.verbose)
+            result = run_unified_pipeline(config, verbose=args.verbose)
     except ValueError as exc:
         print(f"配置错误: {exc}", file=sys.stderr)
         return 2
@@ -169,9 +172,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     for f in findings:
         rv = (f.get("review") or {}).get("verdict", "unreviewed")
         print(f"- {f['id']} [{f.get('severity')}] {f.get('title')} | {f.get('category')} | {f.get('cwe')} | review={rv}")
-    print(f"报告: {result['report_path']}")
-    print(f"发现: {result['findings_path']}")
-    print(f"追踪: {result['trace_path']}")
+    print(f"报告: {result.get('report_path', result.get('out_dir', '?'))}")
+    print(f"发现: {result.get('findings_path', 'see out_dir/findings.json')}")
+    print(f"追踪: {result.get('trace_path', 'see out_dir/trace.jsonl')}")
     return 0
 
 
