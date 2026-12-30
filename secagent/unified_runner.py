@@ -658,3 +658,13 @@ def _save_artifacts(out, meta, findings, rule_leads, analyst_result, reviewer_re
         print(f"  Dashboard: {dp}")
     except Exception as e:
         print(f"  [WARN] Dashboard failed: {e}")
+
+    # Copy run visualizer to output directory
+    try:
+        viz_src = Path(__file__).resolve().parent / "run_visualizer.html"
+        if viz_src.exists():
+            viz_dst = out / "run_visualizer.html"
+            viz_dst.write_text(viz_src.read_text(encoding="utf-8"), encoding="utf-8")
+            print(f"  Visualizer: {viz_dst}")
+    except Exception as e:
+        print(f"  [WARN] Visualizer copy failed: {e}")
