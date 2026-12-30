@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecAgent Run Visualizer</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --panel-dark: #162033;
+  --line: #334155;
+  --line-soft: #263449;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  --blue: #3b82f6;
+  --green: #22c55e;
+  --orange: #f97316;
+  --red: #ef4444;
+  --purple: #a855f7;
+  --gray: #64748b;
+  --amber: #f59e0b;
+  --radius: 8px;
+  --turn-label-w: 82px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+[hidden], .hidden { display: none !important; }
+button, select, input { font: inherit; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.92em;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+.app { width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px 20px 44px; }
+
+/* Header */
+.header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.title-block { flex: 1 1 420px; min-width: 0; }
+h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+.subtitle {
+  margin: 6px 0 0;
+  max-width: 980px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.control-label {
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+select {
+  min-width: 170px;
+  max-width: 300px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+select:hover { border-color: #475569; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.btn:hover { background: #334155; border-color: #475569; }
+.btn:active { background: #263449; }
+.btn:focus-visible, select:focus-visible, .flow-scroll:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.file-btn input[type="file"] { display: none; }
+.hint {
+  margin: 12px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* Notices */
+.banner {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.banner.error {
+  background: rgba(239, 68, 68, 0.11);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #fecaca;
+}
+.banner.warn {
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fde68a;
+}
+.banner.info {
+  background: rgba(59, 130, 246, 0.10);
+  border-color: rgba(59, 130, 246, 0.38);
+  color: #bfdbfe;
+}
+.banner .notice + .notice { margin-top: 4px; }
+.banner strong { color: inherit; }
+.banner code { color: inherit; background: rgba(15, 23, 42, 0.38); }
+
+/* Summary stats */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.stat-card {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.stat-value {
+  color: #f8fafc;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.stat-label {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stat-sub {
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Cards */
+.card {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.section-head h2 {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.section-note {
+  color: var(--dim);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+/* Phase timeline */
+.phase-timeline {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.phase-block {
+  position: relative;
+  flex: 1 1 190px;
+  min-width: 190px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-top: 3px solid var(--phase-color);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--phase-bg), #1a2537 78%);
+}
+.phase-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.phase-step {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--phase-color);
+  border-radius: 4px;
+  color: var(--phase-color);
+  background: rgba(15, 23, 42, 0.28);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.phase-name {
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 700;
+}
+.phase-role {
+  min-width: 0;
+  color: var(--phase-color);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.phase-duration {
+  margin-top: 8px;
+  color: #f8fafc;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.phase-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.phase-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.phase-range {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Flow legend */
+.flow-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--muted);
+  font-size: 11px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--gray);
+}
+.swatch.finding {
+  width: 14px;
+  height: 10px;
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  border-left: 3px solid var(--red);
+  background: rgba(239, 68, 68, 0.12);
+  border-radius: 2px;
+}
+.swatch.compaction {
+  width: 0;
+  height: 15px;
+  border: 0;
+  border-left: 2px dashed var(--amber);
+  border-radius: 0;
+  background: transparent;
+}
+.legend-note {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 10.5px;
+}
+
+/* Tool call flow */
+.flow-scroll {
+  max-height: 70vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.32);
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+.flow-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.flow-scroll::-webkit-scrollbar-track { background: transparent; }
+.flow-scroll::-webkit-scrollbar-thumb {
+  background: #334155;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+.flow-scroll::-webkit-scrollbar-thumb:hover { background: #475569; background-clip: padding-box; }
+.tool-flow { padding: 0 10px 12px; }
+.flow-phase { margin-top: 10px; }
+.flow-phase:first-child { margin-top: 0; }
+.flow-phase-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 -10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 3px solid var(--phase-color);
+  background: #172235;
+}
+.flow-phase-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--phase-color);
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.08);
+}
+.flow-phase-name {
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 700;
+}
+.flow-phase-role {
+  color: var(--phase-color);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.flow-phase-meta {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.flow-empty-inline {
+  padding: 12px 8px;
+  color: var(--dim);
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+.turn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 8px;
+  border-left: 3px solid transparent;
+  border-radius: 5px;
+}
+.turn-row:hover { background: rgba(51, 65, 85, 0.26); }
+.turn-row.is-finding {
+  background: rgba(239, 68, 68, 0.09);
+  border-left-color: var(--red);
+}
+.turn-row.is-finding:hover { background: rgba(239, 68, 68, 0.14); }
+.turn-info {
+  flex: 0 0 var(--turn-label-w);
+  min-width: 0;
+  padding-top: 2px;
+}
+.turn-number {
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.turn-sub {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.finding-flag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 4px;
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+}
+.turn-track {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 37px;
+  padding: 0 2px 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+.turn-track::-webkit-scrollbar { height: 6px; }
+.turn-track::-webkit-scrollbar-track { background: transparent; }
+.turn-track::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 6px;
+}
+.no-calls {
+  max-width: 100%;
+  padding: 5px 0;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 11px;
+  font-style: italic;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tool-call {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 0 120px;
+  min-width: 120px;
+  max-width: 100%;
+}
+.tool-bar {
+  width: 100%;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--gray);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.tool-bar.cat-read { background: #3b82f6; }
+.tool-bar.cat-scan { background: #22c55e; }
+.tool-bar.cat-probe { background: #f97316; }
+.tool-bar.cat-submit { background: #ef4444; }
+.tool-bar.cat-logic { background: #a855f7; }
+.tool-bar.cat-other { background: #64748b; }
+.tool-call.is-failed .tool-bar {
+  opacity: 0.84;
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.38) 0 3px, transparent 3px 7px);
+}
+.tool-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.tool-name {
+  min-width: 0;
+  overflow: hidden;
+  color: #cbd5e1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tool-duration {
+  flex: 0 0 auto;
+  color: var(--dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compaction markers */
+.compaction-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 8px;
+}
+.compaction-gutter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 var(--turn-label-w);
+  min-width: 0;
+}
+.compaction-tick {
+  height: 23px;
+  margin-right: 6px;
+  border-left: 2px dashed var(--amber);
+}
+.compaction-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 8px;
+  overflow: hidden;
+  border: 1px dashed rgba(245, 158, 11, 0.4);
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.08);
+  color: #fcd34d;
+  font-size: 10.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Empty states */
+.empty-state {
+  padding: 22px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.35);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.empty-state .empty-title {
+  margin-bottom: 4px;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Aux context */
+.aux-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.aux-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.35);
+}
+.aux-card h3 {
+  margin: 0 0 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.aux-count {
+  margin-left: 4px;
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.aux-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px dashed rgba(51, 65, 85, 0.55);
+  font-size: 11.5px;
+}
+.aux-row:last-child { border-bottom: 0; }
+.aux-key { color: var(--muted); }
+.aux-val {
+  color: #cbd5e1;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.aux-muted { color: var(--dim); font-size: 11.5px; }
+.sev-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sev-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #334155;
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sev-chip.sev-critical { background: #7f1d1d; color: #fecaca; }
+.sev-chip.sev-high { background: #7c2d12; color: #fed7aa; }
+.sev-chip.sev-medium { background: #713f12; color: #fde68a; }
+.sev-chip.sev-low { background: #1e3a8a; color: #bfdbfe; }
+.sev-chip.sev-info { background: #334155; color: #e2e8f0; }
+.sev-chip.sev-unknown { background: #1e293b; color: #94a3b8; }
+
+/* Footer */
+.footer {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.footer-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.footer-files strong { color: var(--muted); }
+.footer-source { margin-top: 4px; overflow-wrap: anywhere; }
+.file-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.75);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.file-chip-detail { color: var(--dim); }
+
+@media (max-width: 760px) {
+  .app { padding: 16px 12px 32px; }
+  h1 { font-size: 20px; }
+  .controls { width: 100%; justify-content: flex-start; }
+  .controls select { flex: 1 1 190px; max-width: none; }
+  .phase-block { flex-basis: 100%; }
+  .turn-info { flex-basis: 72px; }
+  .compaction-gutter { flex-basis: 72px; }
+  .turn-row { gap: 8px; padding: 6px 4px; }
+  .compaction-row { gap: 8px; padding: 3px 4px; }
+  .flow-phase-head { flex-wrap: wrap; }
+  .flow-phase-meta { margin-left: 0; flex-basis: 100%; }
+  .legend-note { margin-left: 0; flex-basis: 100%; }
+  .flow-scroll { max-height: 62vh; }
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div class="header-top">
+      <div class="title-block">
+        <h1>SecAgent Run Visualizer</h1>
+        <p class="subtitle" id="subtitle">Loading trace…</p>
+      </div>
+      <div class="controls" role="group" aria-label="Data source">
+        <label class="control-label" for="trace-select">Trace file</label>
+        <select id="trace-select" autocomplete="off" aria-label="Trace file"></select>
+        <button id="reload-btn" class="btn" type="button" title="Reload the current trace">Reload</button>
+        <label class="btn file-btn" for="file-picker" title="Select trace.jsonl plus findings.json and run.json from a run folder">
+          Open files…
+          <input type="file" id="file-picker" multiple accept=".jsonl,.ndjson,.json,application/json">
+        </label>
+      </div>
+    </div>
+    <p class="hint" id="file-hint" hidden>
+      This page is open via <code>file://</code>. Most browsers block <code>fetch()</code> for local files, so automatic loading can fail.
+      Use <strong>Open files…</strong> and select <code>trace.jsonl</code> together with <code>findings.json</code>,
+      <code>run.json</code> and any optional pre-scan files from the same run folder.
+    </p>
+  </header>
+
+  <noscript>
+    <div class="banner error"><strong>JavaScript is required.</strong> Enable JavaScript to view the run trace.</div>
+  </noscript>
+
+  <div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+  <section id="stats" class="stats hidden" aria-label="Run summary"></section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Phase Timeline</h2>
+      <span class="section-note" id="phase-note"></span>
+    </div>
+    <div id="phase-timeline" class="phase-timeline"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Tool Call Flow</h2>
+      <span class="section-note" id="flow-note"></span>
+    </div>
+    <div class="flow-legend" id="flow-legend"></div>
+    <div class="flow-scroll" id="flow-scroll" tabindex="0" aria-label="Tool call flow, scrollable">
+      <div id="tool-flow" class="tool-flow"></div>
+    </div>
+  </section>
+
+  <section class="card aux-section hidden" id="aux-section">
+    <div class="section-head">
+      <h2>Run Context</h2>
+      <span class="section-note" id="aux-note"></span>
+    </div>
+    <div id="aux-content" class="aux-grid"></div>
+  </section>
+
+  <footer id="footer" class="footer"></footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ *
+   * Constants
+   * ------------------------------------------------------------------ */
+
+  const CATEGORY_ORDER = ['read', 'scan', 'probe', 'submit', 'logic', 'other'];
+  const CATEGORY_META = {
+    read:   { label: 'Read / List',              color: '#3b82f6' },
+    scan:   { label: 'Search / Scan',            color: '#22c55e' },
+    probe:  { label: 'HTTP Probe',               color: '#f97316' },
+    submit: { label: 'Submit Finding / Review',  color: '#ef4444' },
+    logic:  { label: 'Business Logic',           color: '#a855f7' },
+    other:  { label: 'Other',                    color: '#64748b' }
+  };
+
+  const TOOL_CAT_EXACT = {
+    read_file: 'read',
+    list_files: 'read',
+    search: 'scan',
+    scan_rules: 'scan',
+    ast_scan: 'scan',
+    http_probe: 'probe',
+    submit_finding: 'submit',
+    submit_review: 'submit',
+    compile_rule: 'logic',
+    run_custom_scan: 'logic',
+    check_invariant: 'logic',
+    get_attack_surface: 'logic'
+  };
+
+  const ROLE_TITLES = {
+    analyst: 'Analyst',
+    reviewer: 'Reviewer',
+    biz_analyst: 'Biz Analyst',
+    biz_reviewer: 'Biz Reviewer',
+    planner: 'Planner',
+    exploiter: 'Exploiter',
+    verifier: 'Verifier'
+  };
+  const ROLE_COLORS = {
+    analyst: '#60a5fa',
+    reviewer: '#c084fc',
+    biz_analyst: '#2dd4bf',
+    biz_reviewer: '#fb923c',
+    planner: '#f472b6',
+    exploiter: '#facc15'
+  };
+  const ROLE_PALETTE = [
+    '#60a5fa', '#c084fc', '#2dd4bf', '#fb923c', '#f472b6',
+    '#facc15', '#34d399', '#38bdf8', '#f87171', '#a3e635'
+  ];
+
+  /* The longest tool call in the trace fills the track; shorter calls use the
+     same linear scale but have a minimum width so labels stay usable. */
+  const SCALE_MAX_PCT = 100;
+  const MIN_CALL_WIDTH = 120;
+
+  const TRACE_SELECT_GROUPS = [
+    {
+      label: 'Current directory',
+      options: [
+        { label: 'trace.jsonl (this folder)', path: './trace.jsonl' }
+      ]
+    },
+    {
+      label: 'Parent directory',
+      options: [
+        { label: 'trace.jsonl (parent folder)', path: '../trace.jsonl' }
+      ]
+    },
+    {
+      label: 'Nearby SecAgent runs',
+      options: [
+        { label: 'unified_mandatory', path: '../runs/unified_mandatory/trace.jsonl' },
+        { label: 'unified_v4_bizlogic', path: '../runs/unified_v4_bizlogic/trace.jsonl' },
+        { label: 'unified_v3', path: '../runs/unified_v3/trace.jsonl' },
+        { label: 'main_test/main', path: '../runs/main_test/main/trace.jsonl' },
+        { label: 'biz_v2/biz', path: '../runs/biz_v2/biz/trace.jsonl' },
+        { label: 'biz_test/biz', path: '../runs/biz_test/biz/trace.jsonl' }
+      ]
+    },
+    {
+      label: 'Repo-level runs',
+      options: [
+        { label: 'unified_80', path: '../../runs/unified_80/trace.jsonl' },
+        { label: 'unified_80_300k', path: '../../runs/unified_80_300k/trace.jsonl' },
+        { label: 'unified_full', path: '../../runs/unified_full/trace.jsonl' },
+        { label: 'unified_test', path: '../../runs/unified_test/trace.jsonl' },
+        { label: 'ylinux_old', path: '../../runs/ylinux_old/trace.jsonl' },
+        { label: 'ylinux_old_attempt1', path: '../../runs/ylinux_old_attempt1/trace.jsonl' }
+      ]
+    }
+  ];
+
+  const TRACE_FILE_RE = /\.(jsonl|ndjson)$/i;
+  const MANUAL_AUX_NAMES = new Set([
+    'findings.json', 'findings_initial.json', 'run.json',
+    'biz_pre_scan.json', 'ast_findings.json'
+  ]);
+
+  /* ------------------------------------------------------------------ *
+   * State and DOM references
+   * ------------------------------------------------------------------ */
+
+  function emptyAux() {
+    return { findings: null, run: null, biz: null, ast: null, names: {} };
+  }
+
+  const state = {
+    events: [],
+    phases: [],
+    aux: emptyAux(),
+    loading: false,
+    notices: [],
+    source: { kind: null, traceUrl: null, traceName: '', manualFiles: null },
+    sourceKind: null,
+    currentUrl: null,
+    lastManualFiles: null,
+    loadSeq: 0
+  };
+
+  const els = {
+    subtitle: document.getElementById('subtitle'),
+    traceSelect: document.getElementById('trace-select'),
+    reloadBtn: document.getElementById('reload-btn'),
+    filePicker: document.getElementById('file-picker'),
+    fileHint: document.getElementById('file-hint'),
+    banner: document.getElementById('banner'),
+    stats: document.getElementById('stats'),
+    phaseTimeline: document.getElementById('phase-timeline'),
+    phaseNote: document.getElementById('phase-note'),
+    flowLegend: document.getElementById('flow-legend'),
+    flowScroll: document.getElementById('flow-scroll'),
+    toolFlow: document.getElementById('tool-flow'),
+    flowNote: document.getElementById('flow-note'),
+    auxSection: document.getElementById('aux-section'),
+    auxNote: document.getElementById('aux-note'),
+    auxContent: document.getElementById('aux-content'),
+    footer: document.getElementById('footer')
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Small utilities
+   * ------------------------------------------------------------------ */
+
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function numOrNull(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function numOr(value, fallback) {
+    const n = numOrNull(value);
+    return n === null ? fallback : n;
+  }
+
+  function fmtInt(value) {
+    const n = numOrNull(value);
+    return n === null ? '—' : Math.round(n).toLocaleString('en-US');
+  }
+
+  function fmtCompact(value) {
+    const n = numOrNull(value);
+    if (n === null) return '—';
+    const abs = Math.abs(n);
+    if (abs < 1000) return String(Math.round(n));
+    if (abs < 1e6) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    if (abs < 1e9) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+    return (n / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  }
+
+  function fmtMs(value) {
+    const n = numOrNull(value);
+    return n === null ? '—' : fmtInt(n) + ' ms';
+  }
+
+  function fmtDuration(value) {
+    const n = numOrNull(value);
+    if (n === null) return '—';
+    if (n < 1000) return Math.round(n) + ' ms';
+    const seconds = n / 1000;
+    if (seconds < 60) return seconds.toFixed(1) + ' s';
+    const totalSeconds = Math.round(seconds);
+    const minutes = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    if (minutes < 60) return minutes + 'm ' + secs + 's';
+    const hours = Math.floor(minutes / 60);
+    const remMinutes = minutes % 60;
+    return hours + 'h ' + remMinutes + 'm';
+  }
+
+  function fmtClock(ms) {
+    if (ms === null || ms === undefined) return '';
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return '';
+    try {
+      return d.toLocaleTimeString(undefined, {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+    } catch (err) {
+      return d.toTimeString().slice(0, 8);
+    }
+  }
+
+  function fmtDateTime(value) {
+    const ms = parseTimestamp(value);
+    if (ms === null) return String(value === null || value === undefined ? '' : value);
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return String(value);
+    try {
+      return d.toLocaleString(undefined, {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+    } catch (err) {
+      return d.toISOString();
+    }
+  }
+
+  function parseTimestamp(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'number') {
+      return value < 1e12 ? value * 1000 : value;
+    }
+    const str = String(value).trim();
+    if (!str) return null;
+    if (/^\d+(\.\d+)?$/.test(str)) {
+      const n = Number(str);
+      return n < 1e12 ? n * 1000 : n;
+    }
+    const parsed = Date.parse(str);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const h = String(hex || '#64748b').replace('#', '');
+    const full = h.length === 3 ? h.split('').map(function (c) { return c + c; }).join('') : h;
+    const n = parseInt(full, 16);
+    if (!Number.isFinite(n)) return 'rgba(100, 116, 139, ' + alpha + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + alpha + ')';
+  }
+
+  function hashString(value) {
+    let h = 2166136261;
+    const s = String(value || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function roleTitle(role) {
+    const key = String(role || '');
+    if (ROLE_TITLES[key]) return ROLE_TITLES[key];
+    if (ROLE_TITLES[key.toLowerCase()]) return ROLE_TITLES[key.toLowerCase()];
+    const cleaned = key.toLowerCase().replace(/[_\-\s]+/g, ' ').trim();
+    if (!cleaned || cleaned === 'unknown') return 'Unknown';
+    return cleaned.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+
+  function roleColor(role) {
+    const key = String(role || '').toLowerCase();
+    if (ROLE_COLORS[key]) return ROLE_COLORS[key];
+    return ROLE_PALETTE[hashString(key) % ROLE_PALETTE.length];
+  }
+
+  function toolCategory(name) {
+    const n = String(name || '');
+    if (TOOL_CAT_EXACT[n]) return TOOL_CAT_EXACT[n];
+    if (/^submit_/i.test(n)) return 'submit';
+    if (/probe/i.test(n)) return 'probe';
+    if (/scan|search/i.test(n)) return 'scan';
+    if (/^(read|list)_/i.test(n)) return 'read';
+    if (/rule|invariant|attack_surface/i.test(n)) return 'logic';
+    return 'other';
+  }
+
+  function basename(path) {
+    const s = String(path || '');
+    const parts = s.split(/[\\/]/);
+    return parts[parts.length - 1] || s;
+  }
+
+  function baseDir(path) {
+    const s = String(path || '');
+    const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+    return i >= 0 ? s.slice(0, i + 1) : '';
+  }
+
+  function oneLine(value, maxLength) {
+    const s = String(value || '').replace(/\s+/g, ' ').trim();
+    if (s.length <= maxLength) return s;
+    return s.slice(0, Math.max(0, maxLength - 1)) + '…';
+  }
+
+  function snippet(value, maxLength) {
+    return oneLine(value, maxLength);
+  }
+
+  function addNotice(level, html) {
+    state.notices.push({ level: level, html: html });
+  }
+
+  function allTraceOptions() {
+    const out = [];
+    for (const group of TRACE_SELECT_GROUPS) {
+      for (const option of group.options) out.push(option);
+    }
+    return out;
+  }
+
+  function isRelevantManualFile(name) {
+    const n = String(name || '');
+    return TRACE_FILE_RE.test(n) || MANUAL_AUX_NAMES.has(n.toLowerCase());
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Trace parsing and normalization
+   * ------------------------------------------------------------------ */
+
+  function normalizeUsage(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const ptd = raw.prompt_tokens_details && typeof raw.prompt_tokens_details === 'object'
+      ? raw.prompt_tokens_details : {};
+    const prompt = raw.prompt_tokens !== undefined && raw.prompt_tokens !== null
+      ? numOr(raw.prompt_tokens, 0)
+      : numOr(raw.input_tokens, 0);
+    const completion = raw.completion_tokens !== undefined && raw.completion_tokens !== null
+      ? numOr(raw.completion_tokens, 0)
+      : numOr(raw.output_tokens, 0);
+    let cached = null;
+    if (raw.cached_tokens !== undefined && raw.cached_tokens !== null) {
+      cached = numOrNull(raw.cached_tokens);
+    } else if (ptd.cached_tokens !== undefined && ptd.cached_tokens !== null) {
+      cached = numOrNull(ptd.cached_tokens);
+    } else if (raw.cache_read_input_tokens !== undefined && raw.cache_read_input_tokens !== null) {
+      cached = numOrNull(raw.cache_read_input_tokens);
+    }
+    const total = raw.total_tokens !== undefined && raw.total_tokens !== null
+      ? numOr(raw.total_tokens, prompt + completion)
+      : prompt + completion;
+    return {
+      prompt_tokens: prompt,
+      completion_tokens: completion,
+      cached_tokens: cached === null ? 0 : cached,
+      total_tokens: total
+    };
+  }
+
+  function normalizeEvent(raw, index) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+    const type = raw.type !== undefined && raw.type !== null ? String(raw.type) : 'unknown';
+    const role = raw.role !== undefined && raw.role !== null && raw.role !== ''
+      ? String(raw.role) : 'unknown';
+
+    let turn = raw.turn;
+    if (turn === undefined || turn === null || turn === '') {
+      turn = null;
+    } else if (typeof turn === 'number' && Number.isFinite(turn)) {
+      turn = turn;
+    } else if (/^\s*-?\d+(\.\d+)?\s*$/.test(String(turn))) {
+      turn = Number(turn);
+    } else {
+      turn = String(turn);
+    }
+
+    let name = raw.name;
+    if (name === undefined || name === null || name === '') name = raw.tool;
+    name = name === undefined || name === null ? '' : String(name);
+
+    const toolCalls = [];
+    const rawCalls = Array.isArray(raw.tool_calls) ? raw.tool_calls
+      : (Array.isArray(raw.toolCalls) ? raw.toolCalls : []);
+    for (const tc of rawCalls) {
+      if (!tc || typeof tc !== 'object') continue;
+      const fn = tc.function && typeof tc.function === 'object' ? tc.function : null;
+      const callName = tc.name !== undefined && tc.name !== null
+        ? tc.name : (fn && fn.name !== undefined && fn.name !== null ? fn.name : '');
+      toolCalls.push({
+        id: tc.id !== undefined && tc.id !== null ? String(tc.id) : null,
+        name: callName === undefined || callName === null ? '' : String(callName)
+      });
+    }
+
+    const tsRaw = raw.ts !== undefined && raw.ts !== null
+      ? raw.ts
+      : (raw.timestamp !== undefined && raw.timestamp !== null
+        ? raw.timestamp
+        : (raw.time !== undefined && raw.time !== null ? raw.time : null));
+    const tsMs = parseTimestamp(tsRaw);
+
+    const resultText = typeof raw.result === 'string' ? raw.result : null;
+    let ok = null;
+    if (raw.ok === true || raw.ok === false) {
+      ok = raw.ok;
+    } else if (resultText !== null) {
+      ok = !/^\s*ERROR:/.test(resultText);
+    }
+
+    const resultChars = raw.result_chars !== undefined && raw.result_chars !== null
+      ? numOrNull(raw.result_chars)
+      : (resultText !== null ? resultText.length : null);
+    const durationMs = raw.duration_ms !== undefined && raw.duration_ms !== null
+      ? numOrNull(raw.duration_ms) : null;
+    const elapsedMs = raw.elapsed_ms !== undefined && raw.elapsed_ms !== null
+      ? numOrNull(raw.elapsed_ms) : null;
+
+    return {
+      raw: raw,
+      index: index,
+      role: role,
+      type: type,
+      turn: turn,
+      name: name,
+      toolCalls: toolCalls,
+      tsRaw: tsRaw,
+      tsMs: tsMs,
+      durationMs: durationMs,
+      elapsedMs: elapsedMs,
+      resultChars: resultChars,
+      ok: ok,
+      usage: normalizeUsage(raw.usage),
+      content: typeof raw.content === 'string' ? raw.content : ''
+    };
+  }
+
+  function isEventObject(obj) {
+    return !!obj && typeof obj === 'object' && !Array.isArray(obj) &&
+      (obj.role !== undefined || obj.type !== undefined);
+  }
+
+  function parseTrace(text) {
+    const warnings = [];
+    const source = String(text === null || text === undefined ? '' : text).replace(/^\uFEFF/, '');
+    const lines = source.split(/\r?\n/);
+    let rawEvents = [];
+    let badLines = 0;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (isEventObject(item)) rawEvents.push(item);
+            else badLines++;
+          }
+        } else if (isEventObject(parsed)) {
+          rawEvents.push(parsed);
+        } else {
+          badLines++;
+        }
+      } catch (err) {
+        badLines++;
+      }
+    }
+
+    /* Fall back to parsing the whole file as one pretty-printed JSON value. */
+    if (rawEvents.length === 0) {
+      try {
+        const whole = JSON.parse(source);
+        let candidate = [];
+        if (Array.isArray(whole)) {
+          candidate = whole.filter(isEventObject);
+        } else if (whole && typeof whole === 'object' && Array.isArray(whole.events)) {
+          candidate = whole.events.filter(isEventObject);
+        } else if (isEventObject(whole)) {
+          candidate = [whole];
+        }
+        if (candidate.length) {
+          rawEvents = candidate;
+          badLines = 0;
+        }
+      } catch (err) {
+        /* keep the line-level error count */
+      }
+    }
+
+    if (badLines > 0) {
+      warnings.push(
+        fmtInt(badLines) + ' trace line' + (badLines === 1 ? '' : 's') +
+        ' could not be parsed as JSON events and ' +
+        (badLines === 1 ? 'was' : 'were') + ' skipped.'
+      );
+    }
+
+    const events = [];
+    rawEvents.forEach(function (raw, idx) {
+      const event = normalizeEvent(raw, idx);
+      if (event) events.push(event);
+    });
+    return { events: events, warnings: warnings };
+  }
+
+  function isSuccessfulResult(event) {
+    return !!event && event.type === 'tool_result' && event.ok !== false;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Phase and turn building
+   * ------------------------------------------------------------------ */
+
+  function buildPhases(events) {
+    const map = new Map();
+    events.forEach(function (event, index) {
+      let phase = map.get(event.role);
+      if (!phase) {
+        phase = { role: event.role, events: [], firstIndex: index };
+        map.set(event.role, phase);
+      }
+      phase.events.push(event);
+    });
+
+    const phases = [];
+    for (const group of map.values()) {
+      let startMs = null;
+      let endMs = null;
+      const turns = new Set();
+      let findingCount = 0;
+      let reviewCount = 0;
+      let compactionCount = 0;
+      let assistantCount = 0;
+      let toolCount = 0;
+
+      for (const event of group.events) {
+        if (event.tsMs !== null) {
+          startMs = startMs === null ? event.tsMs : Math.min(startMs, event.tsMs);
+          endMs = endMs === null ? event.tsMs : Math.max(endMs, event.tsMs);
+        }
+        if (event.turn !== null) turns.add(event.turn);
+        if (event.type === 'compaction') compactionCount++;
+        if (event.type === 'assistant') assistantCount++;
+        if (event.type === 'tool_result') {
+          toolCount++;
+          if (event.name === 'submit_finding' && isSuccessfulResult(event)) findingCount++;
+          if (event.name === 'submit_review' && isSuccessfulResult(event)) reviewCount++;
+        }
+      }
+
+      phases.push({
+        role: group.role,
+        name: roleTitle(group.role),
+        color: roleColor(group.role),
+        events: group.events,
+        firstIndex: group.firstIndex,
+        startMs: startMs,
+        endMs: endMs,
+        durationMs: startMs !== null && endMs !== null ? Math.max(0, endMs - startMs) : null,
+        turnCount: turns.size,
+        findingCount: findingCount,
+        reviewCount: reviewCount,
+        compactionCount: compactionCount,
+        assistantCount: assistantCount,
+        toolCount: toolCount,
+        flowTurns: [],
+        trailingCompactions: [],
+        findingTurns: 0
+      });
+    }
+
+    phases.sort(function (a, b) {
+      if (a.startMs !== null && b.startMs !== null && a.startMs !== b.startMs) {
+        return a.startMs - b.startMs;
+      }
+      return a.firstIndex - b.firstIndex;
+    });
+    return phases;
+  }
+
+  function compareTurnKeys(a, b) {
+    const na = Number(a);
+    const nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+    return String(a).localeCompare(String(b), undefined, { numeric: true });
+  }
+
+  function prepareFlowPhase(phase) {
+    const turns = new Map();
+
+    for (const event of phase.events) {
+      if (event.turn === null) continue;
+      let turn = turns.get(event.turn);
+      if (!turn) {
+        turn = {
+          key: event.turn,
+          turn: event.turn,
+          firstIndex: event.index,
+          assistants: [],
+          toolResults: [],
+          assistantCalls: [],
+          compactionsBefore: [],
+          isFinding: false
+        };
+        turns.set(event.turn, turn);
+      }
+      if (event.type === 'assistant') {
+        turn.assistants.push(event);
+        for (const call of event.toolCalls) {
+          if (call.name) turn.assistantCalls.push(call.name);
+        }
+      } else if (event.type === 'tool_result') {
+        turn.toolResults.push(event);
+      }
+    }
+
+    const turnList = Array.from(turns.values()).sort(function (a, b) {
+      const order = compareTurnKeys(a.key, b.key);
+      return order !== 0 ? order : a.firstIndex - b.firstIndex;
+    });
+
+    const trailing = [];
+    for (let i = 0; i < phase.events.length; i++) {
+      const event = phase.events[i];
+      if (event.type !== 'compaction') continue;
+      let targetKey = null;
+      for (let j = i + 1; j < phase.events.length; j++) {
+        if (phase.events[j].turn !== null) {
+          targetKey = phase.events[j].turn;
+          break;
+        }
+      }
+      if (targetKey !== null && turns.has(targetKey)) {
+        turns.get(targetKey).compactionsBefore.push(event);
+      } else {
+        trailing.push(event);
+      }
+    }
+
+    for (const turn of turnList) {
+      turn.isFinding = turn.assistantCalls.indexOf('submit_finding') !== -1 ||
+        turn.toolResults.some(function (event) { return event.name === 'submit_finding'; });
+    }
+
+    phase.flowTurns = turnList;
+    phase.trailingCompactions = trailing;
+    phase.findingTurns = turnList.filter(function (turn) { return turn.isFinding; }).length;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Loading
+   * ------------------------------------------------------------------ */
+
+  function parseAuxTexts(auxTexts) {
+    const aux = emptyAux();
+    const warnings = [];
+    const source = auxTexts || {};
+
+    function parseOne(key, entry, fallbackName) {
+      if (!entry || entry.text === undefined || entry.text === null) return null;
+      try {
+        const data = JSON.parse(String(entry.text).replace(/^\uFEFF/, ''));
+        aux.names[key] = entry.name || fallbackName;
+        return data;
+      } catch (err) {
+        warnings.push((entry.name || fallbackName) + ': invalid JSON (' + err.message + '); ignored.');
+        return undefined;
+      }
+    }
+
+    const findings = parseOne('findings', source.findings, 'findings.json');
+    if (findings !== null && findings !== undefined) aux.findings = normalizeFindings(findings);
+
+    const run = parseOne('run', source.run, 'run.json');
+    if (run !== null && run !== undefined) {
+      if (run && typeof run === 'object' && !Array.isArray(run)) {
+        aux.run = run;
+      } else {
+        warnings.push((aux.names.run || 'run.json') + ': expected a JSON object; ignored.');
+      }
+    }
+
+    const biz = parseOne('biz', source.biz, 'biz_pre_scan.json');
+    if (biz !== null && biz !== undefined) {
+      if (typeof biz === 'object') aux.biz = biz;
+      else warnings.push((aux.names.biz || 'biz_pre_scan.json') + ': expected a JSON object or array; ignored.');
+    }
+
+    const ast = parseOne('ast', source.ast, 'ast_findings.json');
+    if (ast !== null && ast !== undefined) {
+      if (typeof ast === 'object') aux.ast = ast;
+      else warnings.push((aux.names.ast || 'ast_findings.json') + ': expected a JSON object or array; ignored.');
+    }
+
+    return { aux: aux, warnings: warnings };
+  }
+
+  function normalizeFindings(data) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object') {
+      if (Array.isArray(data.findings)) return data.findings;
+      if (data.findings && Array.isArray(data.findings.items)) return data.findings.items;
+      if (Array.isArray(data.items)) return data.items;
+    }
+    return [];
+  }
+
+  function fetchOptional(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (response) {
+      if (!response.ok) return null;
+      return response.text();
+    }).catch(function () {
+      return null;
+    });
+  }
+
+  function fetchText(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (response) {
+      if (!response.ok) {
+        const err = new Error('HTTP ' + response.status + (response.statusText ? ' ' + response.statusText : ''));
+        err.status = response.status;
+        throw err;
+      }
+      return response.text();
+    }, function (err) {
+      const wrapped = new Error(err && err.message ? err.message : String(err));
+      wrapped.status = 0;
+      wrapped.cause = err;
+      throw wrapped;
+    });
+  }
+
+  function fetchRunData(traceUrl) {
+    return fetchText(traceUrl).then(function (traceText) {
+      const dir = baseDir(traceUrl);
+      return Promise.all([
+        fetchOptional(dir + 'findings.json'),
+        fetchOptional(dir + 'run.json'),
+        fetchOptional(dir + 'biz_pre_scan.json'),
+        fetchOptional(dir + 'ast_findings.json')
+      ]).then(function (results) {
+        function wrap(name, text) {
+          return text === null || text === undefined ? null : { name: name, text: text };
+        }
+        return {
+          traceText: traceText,
+          traceName: basename(traceUrl),
+          auxTexts: {
+            findings: wrap('findings.json', results[0]),
+            run: wrap('run.json', results[1]),
+            biz: wrap('biz_pre_scan.json', results[2]),
+            ast: wrap('ast_findings.json', results[3])
+          }
+        };
+      });
+    });
+  }
+
+  function applyLoadedRun(traceText, auxTexts, meta) {
+    state.loading = false;
+    state.notices = [];
+    state.source = meta;
+    state.currentUrl = meta && meta.kind === 'url' ? meta.traceUrl : null;
+
+    const parsed = parseTrace(traceText);
+    for (const warning of parsed.warnings) {
+      addNotice('warn', esc(warning));
+    }
+
+    if (!parsed.events.length) {
+      state.events = [];
+      state.phases = [];
+      state.aux = emptyAux();
+      addNotice('error', '<strong>No usable events found in the trace.</strong> The file is empty or is not a valid trace JSONL file.');
+      renderAll();
+      return false;
+    }
+
+    const auxResult = parseAuxTexts(auxTexts || {});
+    for (const warning of auxResult.warnings) {
+      addNotice('warn', esc(warning));
+    }
+
+    const phases = buildPhases(parsed.events);
+    for (const phase of phases) prepareFlowPhase(phase);
+
+    state.events = parsed.events;
+    state.phases = phases;
+    state.aux = auxResult.aux;
+
+    renderAll();
+    return true;
+  }
+
+  function failLoad(html, source) {
+    state.loading = false;
+    state.events = [];
+    state.phases = [];
+    state.aux = emptyAux();
+    state.notices = [{ level: 'error', html: html }];
+    if (source) state.source = source;
+    if (source && source.kind === 'url') state.currentUrl = source.traceUrl;
+    renderAll();
+  }
+
+  function startLoadingUi() {
+    state.loading = true;
+    state.notices = [];
+    renderBanner();
+    renderSubtitle();
+    if (!state.events.length) {
+      renderStats();
+      renderPhases();
+      renderFlow();
+      renderAux();
+      renderFooter();
+    }
+  }
+
+  async function loadTraceFromUrl(traceUrl, options) {
+    const opts = options || {};
+    const seq = ++state.loadSeq;
+    state.currentUrl = traceUrl;
+    state.sourceKind = 'url';
+    startLoadingUi();
+
+    let currentPath = traceUrl;
+    let fallbackUsed = null;
+
+    try {
+      let data;
+      try {
+        data = await fetchRunData(traceUrl);
+      } catch (err) {
+        const canFallback = !!(opts.allowFallback && location.protocol !== 'file:' && err && err.status === 404);
+        if (!canFallback) throw err;
+
+        for (const option of allTraceOptions()) {
+          if (option.path === traceUrl) continue;
+          if (seq !== state.loadSeq) return;
+          try {
+            data = await fetchRunData(option.path);
+            currentPath = option.path;
+            fallbackUsed = option;
+            break;
+          } catch (nextErr) {
+            /* try the next known trace */
+          }
+        }
+        if (!data) throw err;
+      }
+
+      if (seq !== state.loadSeq) return;
+      state.currentUrl = currentPath;
+
+      const ok = applyLoadedRun(data.traceText, data.auxTexts, {
+        kind: 'url',
+        traceUrl: currentPath,
+        traceName: data.traceName,
+        manualFiles: null
+      });
+      if (seq !== state.loadSeq) return;
+      setSelectValue(currentPath);
+
+      if (ok && fallbackUsed) {
+        addNotice(
+          'info',
+          '<strong>trace.jsonl was not found in this folder.</strong> Loaded <code>' +
+          esc(fallbackUsed.label) + '</code> (<code>' + esc(fallbackUsed.path) +
+          '</code>) instead. Choose another trace above or use <em>Open files…</em>.'
+        );
+        renderBanner();
+      }
+    } catch (err) {
+      if (seq !== state.loadSeq) return;
+      const name = basename(currentPath);
+      let html;
+      if (location.protocol === 'file:') {
+        html = '<strong>Could not fetch <code>' + esc(name) + '</code>.</strong> ' +
+          'Most browsers block <code>fetch()</code> for pages opened via <code>file://</code>. ' +
+          'Use <em>Open files…</em> and select <code>trace.jsonl</code> together with ' +
+          '<code>findings.json</code>, <code>run.json</code> and any optional pre-scan files.';
+      } else if (err && err.status === 404) {
+        html = '<strong><code>' + esc(currentPath) + '</code> was not found (HTTP 404).</strong> ' +
+          'Put <code>trace.jsonl</code> next to this page or pick a different trace above.';
+      } else if (err && err.status) {
+        html = '<strong>Could not load <code>' + esc(currentPath) + '</code> (HTTP ' + esc(err.status) + ').</strong> ' +
+          esc(err.message || 'Request failed.');
+      } else {
+        html = '<strong>Could not load <code>' + esc(currentPath) + '</code>.</strong> ' +
+          esc(err && err.message ? err.message : String(err));
+      }
+      failLoad(html, {
+        kind: 'url',
+        traceUrl: currentPath,
+        traceName: name,
+        manualFiles: null
+      });
+    }
+  }
+
+  function buildAuxTextsFromEntries(entries) {
+    const byName = new Map();
+    for (const entry of entries) byName.set(entry.name.toLowerCase(), entry);
+
+    function pick() {
+      for (let i = 0; i < arguments.length; i++) {
+        const found = byName.get(arguments[i]);
+        if (found) return { name: found.name, text: found.text };
+      }
+      return null;
+    }
+
+    return {
+      findings: pick('findings.json', 'findings_initial.json'),
+      run: pick('run.json'),
+      biz: pick('biz_pre_scan.json'),
+      ast: pick('ast_findings.json')
+    };
+  }
+
+  function chooseTraceEntry(entries) {
+    const jsonl = entries.filter(function (entry) { return TRACE_FILE_RE.test(entry.name); });
+    let found = null;
+    for (const entry of jsonl) {
+      if (entry.name.toLowerCase() === 'trace.jsonl') { found = entry; break; }
+    }
+    if (!found) {
+      for (const entry of jsonl) {
+        if (entry.name.toLowerCase() === 'trace.ndjson') { found = entry; break; }
+      }
+    }
+    return found || jsonl[0] || null;
+  }
+
+  async function loadManualFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    const seq = ++state.loadSeq;
+    state.sourceKind = 'manual';
+    state.currentUrl = null;
+    state.lastManualFiles = files;
+    startLoadingUi();
+
+    const relevant = files.filter(function (file) { return isRelevantManualFile(file.name); });
+    if (!relevant.length) {
+      if (seq !== state.loadSeq) return;
+      failLoad(
+        '<strong>No relevant files were selected.</strong> Select <code>trace.jsonl</code> ' +
+        '(plus optional <code>findings.json</code>, <code>run.json</code>, <code>biz_pre_scan.json</code>, ' +
+        '<code>ast_findings.json</code>) from the run folder.',
+        { kind: 'manual', traceUrl: null, traceName: '', manualFiles: files }
+      );
+      return;
+    }
+
+    try {
+      const entries = [];
+      for (const file of relevant) {
+        const text = await file.text();
+        if (seq !== state.loadSeq) return;
+        entries.push({ name: file.name, text: text });
+      }
+
+      const traceEntry = chooseTraceEntry(entries);
+      if (!traceEntry) {
+        if (seq !== state.loadSeq) return;
+        failLoad(
+          '<strong>No trace file (<code>.jsonl</code>) was found in the selection.</strong> ' +
+          'Choose <code>trace.jsonl</code> together with the optional metadata files.',
+          { kind: 'manual', traceUrl: null, traceName: '', manualFiles: files }
+        );
+        return;
+      }
+
+      const traceFileCount = entries.filter(function (entry) {
+        return TRACE_FILE_RE.test(entry.name);
+      }).length;
+
+      const ok = applyLoadedRun(traceEntry.text, buildAuxTextsFromEntries(entries), {
+        kind: 'manual',
+        traceUrl: null,
+        traceName: traceEntry.name,
+        manualFiles: files
+      });
+      if (seq !== state.loadSeq) return;
+
+      if (ok) {
+        setSelectManual(traceEntry.name);
+        if (traceFileCount > 1) {
+          addNotice(
+            'warn',
+            'Multiple trace files were selected; showing <code>' + esc(traceEntry.name) +
+            '</code>. Select files from a single run folder for unambiguous metadata.'
+          );
+          renderBanner();
+        }
+      }
+    } catch (err) {
+      if (seq !== state.loadSeq) return;
+      failLoad(
+        '<strong>Could not read the selected files.</strong> ' +
+        esc(err && err.message ? err.message : String(err)),
+        { kind: 'manual', traceUrl: null, traceName: '', manualFiles: files }
+      );
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Selector helpers
+   * ------------------------------------------------------------------ */
+
+  function setupTraceSelect() {
+    els.traceSelect.innerHTML = '';
+    for (const group of TRACE_SELECT_GROUPS) {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = group.label;
+      for (const option of group.options) {
+        const elem = document.createElement('option');
+        elem.value = option.path;
+        elem.textContent = option.label;
+        optgroup.appendChild(elem);
+      }
+      els.traceSelect.appendChild(optgroup);
+    }
+    els.traceSelect.value = './trace.jsonl';
+  }
+
+  function setSelectValue(path) {
+    const manual = els.traceSelect.querySelector('option[value="__manual__"]');
+    if (manual) manual.remove();
+    const options = Array.from(els.traceSelect.options);
+    const target = options.find(function (option) { return option.value === path; });
+    if (target) els.traceSelect.value = path;
+  }
+
+  function setSelectManual(traceName) {
+    let option = Array.from(els.traceSelect.options).find(function (elem) {
+      return elem.value === '__manual__';
+    });
+    if (!option) {
+      option = document.createElement('option');
+      option.value = '__manual__';
+      els.traceSelect.insertBefore(option, els.traceSelect.firstChild);
+    }
+    option.textContent = 'Manual: ' + traceName;
+    els.traceSelect.value = '__manual__';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Rendering
+   * ------------------------------------------------------------------ */
+
+  function renderLegend() {
+    const parts = [];
+    for (const category of CATEGORY_ORDER) {
+      const meta = CATEGORY_META[category];
+      parts.push(
+        '<span class="legend-item"><span class="swatch" style="background:' + meta.color +
+        '"></span>' + esc(meta.label) + '</span>'
+      );
+    }
+    parts.push('<span class="legend-item"><span class="swatch finding"></span>submit_finding turn</span>');
+    parts.push('<span class="legend-item"><span class="swatch compaction"></span>Compaction</span>');
+    parts.push('<span class="legend-note">Bar width scales with duration (minimum width for labels) · hover a bar for details</span>');
+    els.flowLegend.innerHTML = parts.join('');
+  }
+
+  function renderSubtitle() {
+    let text;
+    if (state.loading) {
+      text = 'Loading trace…';
+    } else if (!state.events.length) {
+      text = 'No trace data loaded';
+    } else {
+      const parts = [];
+      if (state.source && state.source.traceName) parts.push(state.source.traceName);
+      parts.push(fmtInt(state.events.length) + ' events');
+      parts.push(fmtInt(state.phases.length) + ' phase' + (state.phases.length === 1 ? '' : 's'));
+      const run = state.aux.run;
+      if (run) {
+        const tool = [run.tool, run.version ? 'v' + run.version : ''].filter(Boolean).join(' ');
+        if (tool) parts.push(tool);
+        if (run.mode) parts.push('mode: ' + run.mode);
+        if (run.generated_at) parts.push('generated ' + fmtDateTime(run.generated_at));
+      }
+      text = parts.join(' · ');
+    }
+    els.subtitle.textContent = text;
+  }
+
+  function statCard(value, label, sub) {
+    return '<div class="stat-card">' +
+      '<div class="stat-value">' + esc(value) + '</div>' +
+      '<div class="stat-label">' + esc(label) + '</div>' +
+      '<div class="stat-sub">' + esc(sub || '') + '</div>' +
+      '</div>';
+  }
+
+  function getUsageTotals() {
+    let prompt = 0;
+    let completion = 0;
+    let cached = 0;
+    let any = false;
+    for (const event of state.events) {
+      if (event.type === 'assistant' && event.usage) {
+        any = true;
+        prompt += event.usage.prompt_tokens;
+        completion += event.usage.completion_tokens;
+        cached += event.usage.cached_tokens || 0;
+      }
+    }
+    if (!any) {
+      for (const event of state.events) {
+        if (event.type === 'stop' && event.usage) {
+          any = true;
+          prompt += event.usage.prompt_tokens;
+          completion += event.usage.completion_tokens;
+          cached += event.usage.cached_tokens || 0;
+        }
+      }
+    }
+    return {
+      prompt_tokens: prompt,
+      completion_tokens: completion,
+      cached_tokens: cached,
+      any: any
+    };
+  }
+
+  function getElapsed() {
+    const run = state.aux.run;
+    const seconds = run ? numOrNull(run.elapsed_seconds) : null;
+    if (seconds !== null) {
+      return { ms: seconds * 1000, source: 'run.json elapsed' };
+    }
+    let first = null;
+    let last = null;
+    for (const event of state.events) {
+      if (event.tsMs === null) continue;
+      first = first === null ? event.tsMs : Math.min(first, event.tsMs);
+      last = last === null ? event.tsMs : Math.max(last, event.tsMs);
+    }
+    if (first !== null && last !== null) {
+      return { ms: last - first, source: 'trace timestamp span' };
+    }
+    return { ms: null, source: 'no timestamps' };
+  }
+
+  function renderStats() {
+    if (!state.events.length) {
+      els.stats.innerHTML = '';
+      els.stats.classList.add('hidden');
+      return;
+    }
+
+    const toolEvents = state.events.filter(function (event) { return event.type === 'tool_result'; });
+    const assistantCount = state.events.filter(function (event) { return event.type === 'assistant'; }).length;
+    const failed = toolEvents.filter(function (event) { return event.ok === false; }).length;
+    const compactions = state.events.filter(function (event) { return event.type === 'compaction'; }).length;
+    const submitted = toolEvents.filter(function (event) {
+      return event.name === 'submit_finding' && event.ok !== false;
+    }).length;
+
+    const findingsData = state.aux.findings;
+    const findingsCount = findingsData !== null ? findingsData.length : submitted;
+    const findingsSub = findingsData !== null
+      ? 'findings.json · ' + fmtInt(submitted) + ' submitted in trace'
+      : fmtInt(submitted) + ' successful submit_finding call' + (submitted === 1 ? '' : 's');
+
+    const totalTurns = state.phases.reduce(function (sum, phase) { return sum + phase.turnCount; }, 0);
+    const findingTurns = state.phases.reduce(function (sum, phase) { return sum + (phase.findingTurns || 0); }, 0);
+
+    const usage = getUsageTotals();
+    const tokenTotal = usage.any ? usage.prompt_tokens + usage.completion_tokens : null;
+    const tokenSub = usage.any
+      ? 'prompt ' + fmtCompact(usage.prompt_tokens) + ' · completion ' +
+        fmtCompact(usage.completion_tokens) + ' · cached ' + fmtCompact(usage.cached_tokens)
+      : 'no usage data';
+
+    const elapsed = getElapsed();
+    const compactionText = compactions
+      ? ' · ' + fmtInt(compactions) + ' compaction' + (compactions === 1 ? '' : 's')
+      : '';
+
+    const cards = [
+      statCard(
+        fmtInt(state.events.length),
+        'Events',
+        fmtInt(assistantCount) + ' assistant · ' + fmtInt(toolEvents.length) + ' tool results' + compactionText
+      ),
+      statCard(
+        fmtInt(state.phases.length),
+        'Phases',
+        state.phases.map(function (phase) { return phase.name; }).join(' → ') || '—'
+      ),
+      statCard(
+        fmtInt(totalTurns),
+        'Turns',
+        fmtInt(findingTurns) + ' with submit_finding'
+      ),
+      statCard(
+        fmtInt(toolEvents.length),
+        'Tool calls',
+        fmtInt(toolEvents.length - failed) + ' ok' + (failed ? ' · ' + fmtInt(failed) + ' failed' : '')
+      ),
+      statCard(fmtInt(findingsCount), 'Findings', findingsSub),
+      statCard(tokenTotal === null ? '—' : fmtCompact(tokenTotal), 'Tokens', tokenSub),
+      statCard(elapsed.ms === null ? '—' : fmtDuration(elapsed.ms), 'Elapsed', elapsed.source)
+    ];
+
+    els.stats.innerHTML = cards.join('');
+    els.stats.classList.remove('hidden');
+  }
+
+  function phaseMetaParts(phase) {
+    const parts = [];
+    parts.push(fmtInt(phase.turnCount) + ' turn' + (phase.turnCount === 1 ? '' : 's'));
+
+    if (/analyst/i.test(phase.role)) {
+      parts.push(fmtInt(phase.findingCount) + ' finding' + (phase.findingCount === 1 ? '' : 's'));
+    } else if (phase.findingCount > 0) {
+      parts.push(fmtInt(phase.findingCount) + ' finding' + (phase.findingCount === 1 ? '' : 's'));
+    }
+
+    if (/review/i.test(phase.role)) {
+      parts.push(fmtInt(phase.reviewCount) + ' review' + (phase.reviewCount === 1 ? '' : 's'));
+    } else if (phase.reviewCount > 0) {
+      parts.push(fmtInt(phase.reviewCount) + ' review' + (phase.reviewCount === 1 ? '' : 's'));
+    }
+
+    if (phase.compactionCount > 0) {
+      parts.push(fmtInt(phase.compactionCount) + ' compaction' + (phase.compactionCount === 1 ? '' : 's'));
+    }
+
+    return parts;
+  }
+
+  function renderPhaseBlock(phase, index) {
+    const start = phase.startMs !== null ? fmtClock(phase.startMs) : '';
+    const end = phase.endMs !== null ? fmtClock(phase.endMs) : '';
+    const range = start && end ? start + ' → ' + end : 'timestamps unavailable';
+    const title = phase.name + ' (' + phase.role + ') · ' + fmtInt(phase.events.length) +
+      ' events · ' + range;
+
+    return '<div class="phase-block" style="--phase-color:' + phase.color +
+      ';--phase-bg:' + hexToRgba(phase.color, 0.16) + '" title="' + esc(title) + '">' +
+      '<div class="phase-head">' +
+        '<span class="phase-step">' + String(index + 1).padStart(2, '0') + '</span>' +
+        '<span class="phase-name">' + esc(phase.name) + '</span>' +
+        '<span class="phase-role">' + esc(phase.role) + '</span>' +
+      '</div>' +
+      '<div class="phase-duration">' + esc(phase.durationMs === null ? '—' : fmtDuration(phase.durationMs)) + '</div>' +
+      '<div class="phase-meta">' +
+        phaseMetaParts(phase).map(function (part) {
+          return '<span class="phase-chip">' + esc(part) + '</span>';
+        }).join('') +
+      '</div>' +
+      '<div class="phase-range">' + esc(range) + '</div>' +
+      '</div>';
+  }
+
+  function renderPhases() {
+    if (!state.events.length) {
+      els.phaseTimeline.innerHTML = emptyStateHtml();
+      els.phaseNote.textContent = '';
+      return;
+    }
+    els.phaseTimeline.innerHTML = state.phases.map(renderPhaseBlock).join('');
+    els.phaseNote.textContent = fmtInt(state.phases.length) + ' phase' +
+      (state.phases.length === 1 ? '' : 's') + ' · chronological';
+  }
+
+  function renderToolCall(event, maxDurationMs) {
+    const name = event.name || 'unknown';
+    const category = toolCategory(name);
+    const meta = CATEGORY_META[category] || CATEGORY_META.other;
+    const durationMs = event.durationMs === null ? null : Math.max(0, event.durationMs);
+    const pct = maxDurationMs > 0 && durationMs !== null
+      ? Math.max(0, Math.min(100, (durationMs / maxDurationMs) * SCALE_MAX_PCT))
+      : 0;
+    const basis = 'max(' + MIN_CALL_WIDTH + 'px, ' + pct.toFixed(2) + '%)';
+
+    let title = name + ' · ' + meta.label + ' · ' + fmtMs(event.durationMs);
+    if (event.resultChars !== null) title += ' · ' + fmtInt(event.resultChars) + ' chars';
+    if (event.ok === false) title += ' · FAILED';
+    if (event.tsRaw !== null && event.tsRaw !== undefined) title += ' · ' + String(event.tsRaw);
+
+    return '<div class="tool-call' + (event.ok === false ? ' is-failed' : '') +
+      '" style="flex-basis:' + basis + '" title="' + esc(title) + '">' +
+      '<div class="tool-bar cat-' + category + '"></div>' +
+      '<div class="tool-caption">' +
+        '<span class="tool-name">' + esc(name) + '</span>' +
+        '<span class="tool-duration">' + esc(fmtMs(event.durationMs)) + '</span>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function renderTurnRow(turn, phase, maxDurationMs) {
+    const assistant = turn.assistants.length ? turn.assistants[0] : null;
+    const llmMs = assistant && assistant.elapsedMs !== null ? assistant.elapsedMs : null;
+
+    let infoTitle = 'Turn ' + turn.turn;
+    if (llmMs !== null) infoTitle += ' · LLM ' + fmtDuration(llmMs);
+    if (assistant && assistant.usage) {
+      infoTitle += ' · prompt ' + fmtInt(assistant.usage.prompt_tokens) +
+        ' / completion ' + fmtInt(assistant.usage.completion_tokens) +
+        ' / cached ' + fmtInt(assistant.usage.cached_tokens);
+    }
+
+    let callsHtml;
+    if (turn.toolResults.length) {
+      callsHtml = turn.toolResults.map(function (event) {
+        return renderToolCall(event, maxDurationMs);
+      }).join('');
+    } else {
+      const content = assistant && assistant.content ? assistant.content : '';
+      callsHtml = '<div class="no-calls" title="' + esc(content) + '">no tool calls' +
+        (content ? ' · ' + esc(snippet(content, 130)) : '') + '</div>';
+    }
+
+    return '<div class="turn-row' + (turn.isFinding ? ' is-finding' : '') +
+      '" data-role="' + esc(phase.role) + '" data-turn="' + esc(turn.turn) + '">' +
+      '<div class="turn-info" title="' + esc(infoTitle) + '">' +
+        '<div class="turn-number">Turn ' + esc(turn.turn) + '</div>' +
+        '<div class="turn-sub">' + (llmMs !== null ? 'LLM ' + esc(fmtDuration(llmMs)) : 'LLM —') + '</div>' +
+        (turn.isFinding ? '<span class="finding-flag" title="submit_finding was called in this turn">FINDING</span>' : '') +
+      '</div>' +
+      '<div class="turn-track">' + callsHtml + '</div>' +
+      '</div>';
+  }
+
+  function renderCompaction(event) {
+    const raw = event.raw || {};
+    const compacted = numOrNull(raw.compacted_tool_results);
+    const removed = numOrNull(raw.removed_chars);
+    const estimated = numOrNull(raw.estimated_chars);
+    const reason = raw.reason !== null && raw.reason !== undefined ? String(raw.reason) : '';
+
+    const bits = [];
+    if (compacted !== null) {
+      bits.push(fmtInt(compacted) + ' tool result' + (compacted === 1 ? '' : 's') + ' compacted');
+    }
+    if (removed !== null) bits.push(fmtInt(removed) + ' chars removed');
+    if (reason) bits.push(reason);
+    const label = 'Compaction' + (bits.length ? ' · ' + bits.join(' · ') : '');
+
+    const titleBits = [];
+    if (event.tsMs !== null) titleBits.push('at ' + fmtClock(event.tsMs));
+    if (reason) titleBits.push('reason: ' + reason);
+    if (estimated !== null) titleBits.push('estimated context: ' + fmtInt(estimated) + ' chars');
+
+    return '<div class="compaction-row" title="' + esc(titleBits.join(' · ')) + '">' +
+      '<div class="compaction-gutter"><span class="compaction-tick" aria-hidden="true"></span></div>' +
+      '<div class="compaction-label">' + esc(label) + '</div>' +
+      '</div>';
+  }
+
+  function renderFlowPhase(phase, maxDurationMs) {
+    const turns = phase.flowTurns || [];
+    const meta = phaseMetaParts(phase).join(' · ');
+    let html = '<section class="flow-phase" data-role="' + esc(phase.role) +
+      '" style="--phase-color:' + phase.color + '">' +
+      '<div class="flow-phase-head">' +
+        '<span class="flow-phase-dot" aria-hidden="true"></span>' +
+        '<span class="flow-phase-name">' + esc(phase.name) + '</span>' +
+        '<span class="flow-phase-role">' + esc(phase.role) + '</span>' +
+        '<span class="flow-phase-meta">' + esc(meta) + '</span>' +
+      '</div>';
+
+    if (!turns.length && !(phase.trailingCompactions || []).length) {
+      html += '<div class="flow-empty-inline">No turn-scoped events in this phase.</div>';
+    }
+
+    for (const turn of turns) {
+      for (const compaction of turn.compactionsBefore) {
+        html += renderCompaction(compaction);
+      }
+      html += renderTurnRow(turn, phase, maxDurationMs);
+    }
+    for (const compaction of phase.trailingCompactions || []) {
+      html += renderCompaction(compaction);
+    }
+    return html + '</section>';
+  }
+
+  function renderFlow() {
+    if (!state.events.length) {
+      els.toolFlow.innerHTML = emptyStateHtml();
+      els.flowNote.textContent = '';
+      return;
+    }
+
+    const toolEvents = state.events.filter(function (event) { return event.type === 'tool_result'; });
+    let maxDurationMs = 0;
+    for (const event of toolEvents) {
+      if (event.durationMs !== null) maxDurationMs = Math.max(maxDurationMs, event.durationMs);
+    }
+
+    const parts = [];
+    for (const phase of state.phases) parts.push(renderFlowPhase(phase, maxDurationMs));
+    els.toolFlow.innerHTML = parts.join('');
+
+    const totalTurns = state.phases.reduce(function (sum, phase) {
+      return sum + (phase.flowTurns ? phase.flowTurns.length : 0);
+    }, 0);
+    const compactions = state.events.filter(function (event) { return event.type === 'compaction'; }).length;
+    els.flowNote.textContent = fmtInt(totalTurns) + ' turns · ' + fmtInt(toolEvents.length) +
+      ' tool calls' + (compactions ? ' · ' + fmtInt(compactions) + ' compaction' + (compactions === 1 ? '' : 's') : '');
+  }
+
+  function auxRow(label, value) {
+    return '<div class="aux-row"><span class="aux-key">' + esc(label) +
+      '</span><span class="aux-val">' + esc(value) + '</span></div>';
+  }
+
+  function renderFindingsCard(findings) {
+    const counts = {};
+    for (const finding of findings) {
+      if (!finding || typeof finding !== 'object') continue;
+      const severity = String(finding.severity || 'unknown').toLowerCase();
+      counts[severity] = (counts[severity] || 0) + 1;
+    }
+    const order = ['critical', 'high', 'medium', 'low', 'info', 'unknown'];
+    const extra = Object.keys(counts).filter(function (key) {
+      return order.indexOf(key) === -1;
+    }).sort();
+    const keys = order.concat(extra).filter(function (key) { return counts[key]; });
+    const chips = keys.map(function (key) {
+      return '<span class="sev-chip sev-' + esc(key) + '">' + esc(key) + ' ' +
+        fmtInt(counts[key]) + '</span>';
+    }).join('');
+
+    return '<div class="aux-card"><h3>Findings <span class="aux-count">' +
+      fmtInt(findings.length) + '</span></h3>' +
+      (chips ? '<div class="sev-chips">' + chips + '</div>' :
+        '<div class="aux-muted">No findings.</div>') +
+      '</div>';
+  }
+
+  function summarizeAst(ast) {
+    const stats = !Array.isArray(ast) && ast && ast.stats && typeof ast.stats === 'object' ? ast.stats : {};
+    let count = null;
+    if (Array.isArray(ast)) count = ast.length;
+    else if (ast && Array.isArray(ast.findings)) count = ast.findings.length;
+    else if (stats.findings !== undefined && stats.findings !== null) count = numOrNull(stats.findings);
+
+    return {
+      count: count,
+      filesScanned: numOrNull(stats.files_scanned !== undefined ? stats.files_scanned
+        : (!Array.isArray(ast) && ast ? ast.files_scanned : null)),
+      filesParsed: numOrNull(stats.files_parsed),
+      elapsed: numOrNull(!Array.isArray(ast) && ast ? ast.elapsed_seconds : null)
+    };
+  }
+
+  function renderAstCard(ast) {
+    const summary = summarizeAst(ast);
+    let rows = '';
+    if (summary.count !== null) rows += auxRow('Findings', fmtInt(summary.count));
+    if (summary.filesScanned !== null) rows += auxRow('Files scanned', fmtInt(summary.filesScanned));
+    if (summary.filesParsed !== null) rows += auxRow('Files parsed', fmtInt(summary.filesParsed));
+    if (summary.elapsed !== null) rows += auxRow('Elapsed', fmtDuration(summary.elapsed * 1000));
+    if (!rows) rows = '<div class="aux-muted">Pre-scan data loaded.</div>';
+    return '<div class="aux-card"><h3>AST pre-scan</h3>' + rows + '</div>';
+  }
+
+  function summarizeBiz(biz) {
+    const stats = biz && !Array.isArray(biz) && biz.stats && typeof biz.stats === 'object' ? biz.stats : {};
+    let count = null;
+    if (Array.isArray(biz)) count = biz.length;
+    else if (biz && Array.isArray(biz.violations)) count = biz.violations.length;
+    else if (stats.violations_found !== undefined && stats.violations_found !== null) {
+      count = numOrNull(stats.violations_found);
+    }
+
+    return {
+      count: count,
+      views: numOrNull(stats.total_views_checked !== undefined ? stats.total_views_checked
+        : stats.views_checked),
+      elapsed: numOrNull(biz && !Array.isArray(biz) ? biz.elapsed_seconds : null)
+    };
+  }
+
+  function renderBizCard(biz) {
+    const summary = summarizeBiz(biz);
+    let rows = '';
+    if (summary.count !== null) rows += auxRow('Violations', fmtInt(summary.count));
+    if (summary.views !== null) rows += auxRow('Views checked', fmtInt(summary.views));
+    if (summary.elapsed !== null) rows += auxRow('Elapsed', fmtDuration(summary.elapsed * 1000));
+    if (!rows) rows = '<div class="aux-muted">Pre-scan data loaded.</div>';
+    return '<div class="aux-card"><h3>Business-logic pre-scan</h3>' + rows + '</div>';
+  }
+
+  function renderRunCard(run) {
+    let rows = '';
+    const tool = [run.tool, run.version ? 'v' + run.version : ''].filter(Boolean).join(' ');
+    if (tool) rows += auxRow('Tool', tool);
+    if (run.mode) rows += auxRow('Mode', run.mode);
+    if (run.generated_at) rows += auxRow('Generated', fmtDateTime(run.generated_at));
+    const elapsed = numOrNull(run.elapsed_seconds);
+    if (elapsed !== null) rows += auxRow('Elapsed', fmtDuration(elapsed * 1000));
+    if (run.target_commit && run.target_commit !== 'unknown') {
+      rows += auxRow('Commit', String(run.target_commit).slice(0, 16));
+    }
+    if (run.finding_counts && run.finding_counts.total !== undefined) {
+      rows += auxRow('Finding count', fmtInt(run.finding_counts.total));
+    }
+    if (!rows) rows = '<div class="aux-muted">Run metadata loaded.</div>';
+    return '<div class="aux-card"><h3>Run metadata</h3>' + rows + '</div>';
+  }
+
+  function renderAux() {
+    const aux = state.aux;
+    const cards = [];
+    if (aux.findings !== null) cards.push(renderFindingsCard(aux.findings));
+    if (aux.ast !== null) cards.push(renderAstCard(aux.ast));
+    if (aux.biz !== null) cards.push(renderBizCard(aux.biz));
+    if (aux.run !== null) cards.push(renderRunCard(aux.run));
+
+    if (!cards.length) {
+      els.auxSection.classList.add('hidden');
+      els.auxContent.innerHTML = '';
+      els.auxNote.textContent = '';
+      return;
+    }
+
+    els.auxSection.classList.remove('hidden');
+    els.auxContent.innerHTML = cards.join('');
+    const names = ['findings', 'run', 'biz', 'ast'].map(function (key) {
+      return aux.names[key];
+    }).filter(Boolean);
+    els.auxNote.textContent = names.join(' · ');
+  }
+
+  function fileChip(name, detail) {
+    return '<span class="file-chip" title="' + esc(name) + '">' + esc(name) +
+      (detail ? ' <span class="file-chip-detail">' + esc(detail) + '</span>' : '') +
+      '</span>';
+  }
+
+  function renderFooter() {
+    if (!state.events.length) {
+      els.footer.innerHTML = '<strong>Expected files</strong> ' +
+        fileChip('trace.jsonl', 'required') +
+        fileChip('findings.json', 'optional') +
+        fileChip('run.json', 'optional') +
+        fileChip('biz_pre_scan.json', 'optional') +
+        fileChip('ast_findings.json', 'optional');
+      return;
+    }
+
+    const parts = [];
+    parts.push(fileChip(state.source.traceName || 'trace.jsonl', fmtInt(state.events.length) + ' events'));
+    if (state.aux.findings !== null) {
+      parts.push(fileChip(state.aux.names.findings || 'findings.json', fmtInt(state.aux.findings.length) + ' findings'));
+    }
+    if (state.aux.run !== null) parts.push(fileChip(state.aux.names.run || 'run.json', 'run metadata'));
+    if (state.aux.ast !== null) parts.push(fileChip(state.aux.names.ast || 'ast_findings.json', 'AST pre-scan'));
+    if (state.aux.biz !== null) parts.push(fileChip(state.aux.names.biz || 'biz_pre_scan.json', 'biz pre-scan'));
+
+    let sourceLine = '';
+    if (state.source && state.source.kind === 'url' && state.source.traceUrl) {
+      sourceLine = 'Source: <code>' + esc(state.source.traceUrl) + '</code>';
+    } else if (state.source && state.source.kind === 'manual') {
+      sourceLine = 'Source: manually selected files';
+    }
+
+    els.footer.innerHTML = '<div class="footer-files"><strong>Loaded</strong> ' + parts.join(' ') + '</div>' +
+      (sourceLine ? '<div class="footer-source">' + sourceLine + '</div>' : '');
+  }
+
+  function emptyStateHtml() {
+    if (state.loading) {
+      return '<div class="empty-state"><div class="empty-title">Loading trace…</div>' +
+        '<div>Reading trace.jsonl and any optional metadata from the same folder.</div></div>';
+    }
+    const hasError = state.notices.some(function (notice) { return notice.level === 'error'; });
+    if (hasError) {
+      return '<div class="empty-state"><div class="empty-title">No trace data loaded</div>' +
+        '<div>Check the message above, pick another trace in the selector, or use <em>Open files…</em>.</div></div>';
+    }
+    return '<div class="empty-state"><div class="empty-title">No trace data</div>' +
+      '<div>Put <code>trace.jsonl</code> next to this page and reload, or load a trace with the controls above.</div></div>';
+  }
+
+  function renderBanner() {
+    if (!state.notices.length) {
+      els.banner.classList.add('hidden');
+      els.banner.innerHTML = '';
+      return;
+    }
+    const levels = state.notices.map(function (notice) { return notice.level; });
+    const top = levels.indexOf('error') !== -1 ? 'error'
+      : (levels.indexOf('warn') !== -1 ? 'warn' : 'info');
+    els.banner.className = 'banner ' + top;
+    els.banner.innerHTML = state.notices.map(function (notice) {
+      return '<div class="notice">' + notice.html + '</div>';
+    }).join('');
+  }
+
+  function renderAll() {
+    renderSubtitle();
+    renderStats();
+    renderPhases();
+    renderFlow();
+    renderAux();
+    renderFooter();
+    renderBanner();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Events and initialization
+   * ------------------------------------------------------------------ */
+
+  async function onReloadClick() {
+    if (state.loading) return;
+    if (state.sourceKind === 'manual' && state.lastManualFiles && state.lastManualFiles.length) {
+      await loadManualFiles(state.lastManualFiles);
+      return;
+    }
+    let url = state.currentUrl;
+    if (!url) {
+      const selected = els.traceSelect.value;
+      url = selected && selected !== '__manual__' ? selected : './trace.jsonl';
+    }
+    await loadTraceFromUrl(url, { allowFallback: false });
+  }
+
+  function onTraceSelectChange() {
+    const value = els.traceSelect.value;
+    if (!value || value === '__manual__') return;
+    loadTraceFromUrl(value, { allowFallback: false });
+  }
+
+  async function onFilePickerChange(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (files.length) await loadManualFiles(files);
+  }
+
+  async function init() {
+    renderLegend();
+    setupTraceSelect();
+    els.fileHint.hidden = location.protocol !== 'file:';
+    els.reloadBtn.addEventListener('click', onReloadClick);
+    els.traceSelect.addEventListener('change', onTraceSelectChange);
+    els.filePicker.addEventListener('change', onFilePickerChange);
+    await loadTraceFromUrl('./trace.jsonl', { allowFallback: true });
+  }
+
+  function handleFatal(err) {
+    if (typeof console !== 'undefined' && console.error) console.error(err);
+    failLoad(
+      '<strong>The visualizer failed to start.</strong> ' +
+      esc(err && err.message ? err.message : String(err)),
+      { kind: null, traceUrl: null, traceName: '', manualFiles: null }
+    );
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      init().catch(handleFatal);
+    });
+  } else {
+    init().catch(handleFatal);
+  }
+})();
+</script>
+</body>
+</html>

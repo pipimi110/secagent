@@ -1,0 +1,588 @@
+{
+  "violations": [
+    {
+      "view": "feed",
+      "file": "app\\syndication\\views.py",
+      "line": 181,
+      "violated": [
+        "auth",
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [],
+      "decorators": [],
+      "write_ops": [
+        "write"
+      ],
+      "risk_score": 4
+    },
+    {
+      "view": "download_attachment",
+      "file": "app\\ydata\\views.py",
+      "line": 117,
+      "violated": [
+        "auth",
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [],
+      "decorators": [],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 4
+    },
+    {
+      "view": "password_reset_request",
+      "file": "app\\account\\views.py",
+      "line": 167,
+      "violated": [
+        "auth",
+        "ownership",
+        "scope"
+      ],
+      "satisfied": [
+        "sanitization"
+      ],
+      "decorators": [
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "password_reset",
+      "file": "app\\account\\views.py",
+      "line": 202,
+      "violated": [
+        "auth",
+        "ownership",
+        "scope"
+      ],
+      "satisfied": [
+        "sanitization"
+      ],
+      "decorators": [
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "add_permission",
+      "file": "app\\admin\\views.py",
+      "line": 92,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "edit_permission",
+      "file": "app\\admin\\views.py",
+      "line": 113,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "del_permission",
+      "file": "app\\admin\\views.py",
+      "line": 129,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "delete"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "add_group",
+      "file": "app\\admin\\views.py",
+      "line": 150,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "edit_group",
+      "file": "app\\admin\\views.py",
+      "line": 171,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "del_group",
+      "file": "app\\admin\\views.py",
+      "line": 187,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "delete"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "add_user",
+      "file": "app\\admin\\views.py",
+      "line": 222,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "edit_user",
+      "file": "app\\admin\\views.py",
+      "line": 235,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "del_user",
+      "file": "app\\admin\\views.py",
+      "line": 252,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "delete"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "add_catalog",
+      "file": "app\\admin\\views.py",
+      "line": 297,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "edit_catalog",
+      "file": "app\\admin\\views.py",
+      "line": 323,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "del_catalog",
+      "file": "app\\admin\\views.py",
+      "line": 343,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "delete"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "update_bbs",
+      "file": "app\\admin\\views.py",
+      "line": 411,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "permission_required"
+      ],
+      "write_ops": [
+        "save",
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "contact",
+      "file": "app\\home\\views.py",
+      "line": 34,
+      "violated": [
+        "auth",
+        "ownership",
+        "scope"
+      ],
+      "satisfied": [
+        "sanitization"
+      ],
+      "decorators": [],
+      "write_ops": [
+        "send_mail"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "editPostAJAX",
+      "file": "app\\wiki\\views.py",
+      "line": 449,
+      "violated": [
+        "ownership",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth"
+      ],
+      "decorators": [
+        "login_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save",
+        "save",
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "update_post_profile",
+      "file": "app\\ylab\\views.py",
+      "line": 37,
+      "violated": [
+        "auth",
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "ownership"
+      ],
+      "decorators": [],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 3
+    },
+    {
+      "view": "email_to_all",
+      "file": "app\\admin\\views.py",
+      "line": 375,
+      "violated": [
+        "ownership",
+        "scope"
+      ],
+      "satisfied": [
+        "auth",
+        "sanitization"
+      ],
+      "decorators": [
+        "permission_required"
+      ],
+      "write_ops": [
+        "send_mail"
+      ],
+      "risk_score": 2
+    },
+    {
+      "view": "edit_topic",
+      "file": "app\\wiki\\views.py",
+      "line": 213,
+      "violated": [
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth",
+        "ownership"
+      ],
+      "decorators": [
+        "login_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save"
+      ],
+      "risk_score": 2
+    },
+    {
+      "view": "manage_topic",
+      "file": "app\\wiki\\views.py",
+      "line": 238,
+      "violated": [
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth",
+        "ownership"
+      ],
+      "decorators": [
+        "login_required"
+      ],
+      "write_ops": [
+        "delete",
+        "save",
+        "delete"
+      ],
+      "risk_score": 2
+    },
+    {
+      "view": "del_post",
+      "file": "app\\wiki\\views.py",
+      "line": 272,
+      "violated": [
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth",
+        "ownership"
+      ],
+      "decorators": [
+        "login_required"
+      ],
+      "write_ops": [
+        "delete"
+      ],
+      "risk_score": 2
+    },
+    {
+      "view": "replayAJAX",
+      "file": "app\\wiki\\views.py",
+      "line": 396,
+      "violated": [
+        "auth",
+        "sanitization"
+      ],
+      "satisfied": [
+        "ownership",
+        "scope"
+      ],
+      "decorators": [
+        "render_to"
+      ],
+      "write_ops": [
+        "save",
+        "save",
+        "save"
+      ],
+      "risk_score": 2
+    },
+    {
+      "view": "upload_single_file",
+      "file": "app\\ydata\\views.py",
+      "line": 32,
+      "violated": [
+        "sanitization",
+        "scope"
+      ],
+      "satisfied": [
+        "auth",
+        "ownership"
+      ],
+      "decorators": [
+        "login_required"
+      ],
+      "write_ops": [
+        "save",
+        "update",
+        "save",
+        "write"
+      ],
+      "risk_score": 2
+    },
+    {
+      "view": "add_post",
+      "file": "app\\wiki\\views.py",
+      "line": 134,
+      "violated": [
+        "sanitization"
+      ],
+      "satisfied": [
+        "auth",
+        "ownership",
+        "scope"
+      ],
+      "decorators": [
+        "login_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save",
+        "save"
+      ],
+      "risk_score": 1
+    },
+    {
+      "view": "add_topic",
+      "file": "app\\wiki\\views.py",
+      "line": 185,
+      "violated": [
+        "sanitization"
+      ],
+      "satisfied": [
+        "auth",
+        "ownership",
+        "scope"
+      ],
+      "decorators": [
+        "login_required",
+        "render_to"
+      ],
+      "write_ops": [
+        "save",
+        "save"
+      ],
+      "risk_score": 1
+    }
+  ],
+  "stats": {
+    "total_views_checked": 28,
+    "violations_found": 28,
+    "elapsed_seconds": 0.053
+  },
+  "elapsed_seconds": 0.053
+}

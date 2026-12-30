@@ -331,138 +331,281 @@ def run_main_pipeline(
 
 
 # ================================================================
-# BIZ PIPELINE: Business logic analysis via invariants
+# BIZ PIPELINE: Planner + 4-Stage Executor
 # ================================================================
+
+def _run_executor_stage(
+    stage_name: str,
+    system_prompt: str,
+    user_prompt: str,
+    config: Config,
+    llm: Any,
+    out: Path,
+    max_turns: int,
+    verbose: bool,
+    trace_file,
+    allowed_tools: List[str],
+) -> Dict[str, Any]:
+    """Run a single executor stage as an independent ToolAgent session."""
+    print(f"[Biz/{stage_name}] Starting ({max_turns} turns)...")
+    
+    impl = SecurityTools(config)
+    all_tools = impl.registry("analyst")
+    # Filter to allowed tools only
+    tools = [t for t in all_tools if t.name in allowed_tools]
+    
+    events = []
+    def cb(event):
+        record = {"role": stage_name}
+        record.update(event)
+        trace_file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        trace_file.flush()
+        events.append(record)
+    
+    agent = ToolAgent(
+        config=config, role=stage_name,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        tools_impl=impl, tools=tools,
+        llm=llm, max_turns=max_turns,
+        temperature=config.temperature, verbose=verbose, event_callback=cb,
+    )
+    result = agent.run()
+    impl.close()
+    
+    # Extract final text response
+    final_text = ""
+    if result.final:
+        final_text = result.final.get("summary", "")
+    
+    return {
+        "findings": [dict(f) for f in result.findings],
+        "final_text": final_text,
+        "turns": result.turns,
+        "stop_reason": result.stop_reason,
+        "usage": result.usage,
+        "events": events,
+    }
+
 
 def run_biz_pipeline(
     config: Config, verbose: bool = False,
     llm: Optional[Any] = None, out: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Attack surface extraction → invariant checks → custom rules → reviewer → report."""
+    """Planner-driven 4-stage business logic analysis.
+    
+    Stage 1: Project Analysis — understand the project
+    Stage 2: Rule Writing + Info Collection — write & execute scan rules
+    Stage 3: Analysis + Verification — review scan results, submit findings
+    Stage 4: Dynamic Validation — PoC + screenshots
+    
+    Planner contains ZERO security knowledge. All decisions come from LLM understanding.
+    """
     config.validate()
     out = Path(out or config.out) / "biz"
     out.mkdir(parents=True, exist_ok=True)
     trace_path = out / "trace.jsonl"
     trace_file = trace_path.open("w", encoding="utf-8")
 
-    def cb(role):
-        def _cb(event):
-            record = {"role": role}
-            record.update(event)
-            trace_file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
-            trace_file.flush()
-        return _cb
-
     owned_llm = llm is None
     if llm is None:
         llm = LLMClient(config.api_base, config.api_key, config.model, timeout=config.request_timeout)
 
     t0 = time.time()
-    repo_files = list(iter_repo_files(config.repo))
     commit = git_commit(config.repo)
+    stage_results = {}
 
-    # Phase 0: Automated business logic invariant pre-scan
-    print("[Biz/Phase 0] Running business logic invariant pre-scan...")
-    biz_scan = _biz_pre_scan(str(config.repo))
-    _write_json(out / "biz_pre_scan.json", biz_scan)
-    violation_count = len(biz_scan.get("violations", []))
-    print(f"[Biz/Phase 0] Complete: {biz_scan['stats']['total_views_checked']} views checked, "
-          f"{violation_count} violations found in {biz_scan['elapsed_seconds']}s")
-
-    # Format violations as mandatory task for LLM
-    violation_lines = []
-    for i, v in enumerate(biz_scan.get("violations", [])[:30], 1):
-        violated_str = ", ".join(v["violated"])
-        satisfied_str = ", ".join(v["satisfied"]) if v["satisfied"] else "none"
-        writes_str = ", ".join(v["write_ops"][:3])
-        violation_lines.append(
-            f"{i}. [{v['risk_score']} violations] `{v['view']}` @ `{v['file']}:{v['line']}`\n"
-            f"   Missing: {violated_str} | Has: {satisfied_str} | Writes: {writes_str}"
-        )
-    
-    mandatory_task = (
-        f"**强制任务：业务逻辑不变量预扫描已完成**\n\n"
-        f"自动检查了 {biz_scan['stats']['total_views_checked']} 个视图函数，"
-        f"发现 **{violation_count}** 处不变量违规。\n\n"
-        f"## 待验证违规清单（按风险排序）\n\n"
-        + "\n".join(violation_lines) + "\n\n"
-        f"## 你必须执行的步骤\n"
-        f"1. 对上述每条违规用 `read_file` 查看实际代码确认上下文\n"
-        f"2. 确认为真实漏洞 → 立即 `submit_finding`\n"
-        f"3. 确认为误报（如框架隐式保护、非敏感操作）→ 跳过并记录原因\n"
-        f"4. 处理完清单后，如果发现可复用模式，用 `compile_rule` + `run_custom_scan` 搜索同类问题\n"
-        f"5. 最后自主探索清单未覆盖的业务逻辑（差异化响应、状态机、流程绕过等）\n\n"
-        f"验证一条就提交一条。不要攒着。"
+    system_base = (
+        "You are a security analysis executor. Follow instructions precisely. "
+        "Use tools to gather information. Output structured results as requested."
     )
 
-    analyst_result = None
-    reviewer_result = None
-    analyst_impl = None
-    reviewer_impl = None
-
     try:
-        # Phase 1: Biz Analyst
-        print(f"[Biz/Phase 1] Business Logic Analyst ({config.max_turns} turns)...")
-        analyst_impl = SecurityTools(config)
-        biz_prompt = biz_analyst_user_prompt(
-            repo_name=config.repo.name, commit=commit,
-            file_count=len(repo_files), live_url=config.live_url,
-            max_turns=config.max_turns,
-            mandatory_task=mandatory_task,
-            violation_count=violation_count,
+        # ── Stage 1: Project Analysis ──
+        s1_result = _run_executor_stage(
+            stage_name="stage1_profile",
+            system_prompt=system_base,
+            user_prompt=(
+                f"Analyze the project at {config.repo}.\n\n"
+                "Read key files to understand:\n"
+                "- Technology stack and framework\n"
+                "- Authentication and authorization mechanisms\n"
+                "- Data models and relationships\n"
+                "- API endpoints and routing\n"
+                "- Template rendering approach\n"
+                "- Any custom security patterns\n\n"
+                "Output a structured project profile as plain text. "
+                "Be thorough — this profile drives all subsequent analysis stages."
+            ),
+            config=config, llm=llm, out=out,
+            max_turns=15, verbose=verbose, trace_file=trace_file,
+            allowed_tools=["repo_overview", "list_files", "read_file", "search"],
         )
-        analyst_agent = ToolAgent(
-            config=config, role="analyst",
-            system_prompt=analyst_system_prompt(config.live_url),
-            user_prompt=biz_prompt,
-            tools_impl=analyst_impl, tools=analyst_impl.registry("analyst"),
-            llm=llm, max_turns=config.max_turns,
-            temperature=config.temperature, verbose=verbose, event_callback=cb("biz_analyst"),
-        )
-        analyst_result = analyst_agent.run()
-        findings = [dict(f) for f in analyst_result.findings]
+        stage_results["stage1"] = s1_result
+        profile_text = s1_result["final_text"]
+        (out / "stage1_report.md").write_text(
+            f"# Stage 1: Project Profile\n\n{profile_text}\n", encoding="utf-8")
+        print(f"[Biz/Stage 1] Done: {s1_result['turns']} turns")
 
-        # Phase 2: Reviewer
-        if config.enable_review and findings:
-            print(f"[Biz/Phase 2] Reviewer ({config.review_max_turns} turns)...")
-            reviewer_impl = ReviewerTools(config, findings)
-            reviewer_agent = ToolAgent(
-                config=config, role="reviewer",
-                system_prompt=reviewer_system_prompt(config.live_url),
-                user_prompt=reviewer_user_prompt(findings, max_turns=config.review_max_turns),
-                tools_impl=reviewer_impl, tools=reviewer_impl.registry("reviewer"),
-                llm=llm, max_turns=config.review_max_turns,
-                temperature=config.temperature, verbose=verbose, event_callback=cb("biz_reviewer"),
+        # ── Stage 2: Rule Writing + Info Collection ──
+        s2_result = _run_executor_stage(
+            stage_name="stage2_scan",
+            system_prompt=system_base,
+            user_prompt=(
+                f"Based on this project profile:\n\n{profile_text}\n\n"
+                "Your task: Write scanning rules to collect security-relevant information.\n\n"
+                "1. Identify what security properties matter for THIS project "
+                "(based on its auth model, data flow, API design, etc.)\n"
+                "2. Use compile_rule to register patterns that detect violations of those properties\n"
+                "3. Use run_custom_scan to execute each rule across the project\n"
+                "4. Also use read_file/search to gather additional context where needed\n\n"
+                "Output a summary of all scan results: what you found, organized by category."
+            ),
+            config=config, llm=llm, out=out,
+            max_turns=20, verbose=verbose, trace_file=trace_file,
+            allowed_tools=["read_file", "search", "list_files", "compile_rule", "run_custom_scan"],
+        )
+        stage_results["stage2"] = s2_result
+        scan_text = s2_result["final_text"]
+        (out / "stage2_report.md").write_text(
+            f"# Stage 2: Scan Results\n\n{scan_text}\n", encoding="utf-8")
+        print(f"[Biz/Stage 2] Done: {s2_result['turns']} turns")
+
+        # ── Stage 3: Analysis + Finding Submission ──
+        s3_result = _run_executor_stage(
+            stage_name="stage3_analyze",
+            system_prompt=(
+                "You are a security analyst. Review scan results and code evidence. "
+                "Submit confirmed vulnerabilities with full CVSS scoring and evidence."
+            ),
+            user_prompt=(
+                f"Project profile:\n{profile_text}\n\n"
+                f"Scan results:\n{scan_text}\n\n"
+                "Review each scan finding:\n"
+                "1. Use read_file to verify the code context\n"
+                "2. If confirmed as a real vulnerability → submit_finding immediately\n"
+                "3. If false positive → skip and note why\n"
+                "4. Verify one, submit one. Do not batch.\n\n"
+                "Each finding MUST include cvss_vector, cvss_explanations, poc, verification."
+            ),
+            config=config, llm=llm, out=out,
+            max_turns=config.max_turns, verbose=verbose, trace_file=trace_file,
+            allowed_tools=["read_file", "search", "http_probe", "submit_finding"],
+        )
+        stage_results["stage3"] = s3_result
+        findings = s3_result["findings"]
+        (out / "stage3_report.md").write_text(
+            f"# Stage 3: Confirmed Findings\n\n"
+            f"Total: {len(findings)} findings submitted\n\n"
+            + s3_result["final_text"] + "\n", encoding="utf-8")
+        print(f"[Biz/Stage 3] Done: {s3_result['turns']} turns, {len(findings)} findings")
+
+        # ── Stage 4: Dynamic Validation ──
+        if config.live_url and findings:
+            findings_summary = "\n".join(
+                f"- {f.get('id')}: {f.get('title', '')[:60]}" for f in findings
             )
-            reviewer_result = reviewer_agent.run()
-            _apply_reviews(findings, reviewer_impl.reviews)
+            s4_result = _run_executor_stage(
+                stage_name="stage4_validate",
+                system_prompt=(
+                    "You are a penetration tester. Validate confirmed vulnerabilities "
+                    "against the live target using safe, non-destructive probes."
+                ),
+                user_prompt=(
+                    f"Live target: {config.live_url}\n\n"
+                    f"Confirmed findings to validate:\n{findings_summary}\n\n"
+                    "For each finding:\n"
+                    "1. Use http_probe to test if the vulnerability is observable\n"
+                    "2. Record what you observed\n"
+                    "3. Update the finding's verification status\n\n"
+                    "Do NOT send destructive requests. GET/HEAD only.\n"
+                    "Output a validation summary."
+                ),
+                config=config, llm=llm, out=out,
+                max_turns=15, verbose=verbose, trace_file=trace_file,
+                allowed_tools=["http_probe", "read_file", "search"],
+            )
+            stage_results["stage4"] = s4_result
+            (out / "stage4_report.md").write_text(
+                f"# Stage 4: Dynamic Validation\n\n"
+                f"Target: {config.live_url}\n\n"
+                + s4_result["final_text"] + "\n", encoding="utf-8")
+            print(f"[Biz/Stage 4] Done: {s4_result['turns']} turns")
         else:
-            _apply_reviews(findings, [])
+            stage_results["stage4"] = {"findings": [], "final_text": "Skipped (no live_url or no findings)", "turns": 0}
+            (out / "stage4_report.md").write_text("# Stage 4: Skipped\n", encoding="utf-8")
+
     finally:
         trace_file.close()
-        if analyst_impl: analyst_impl.close()
-        if reviewer_impl: reviewer_impl.close()
         if owned_llm:
             try: llm.close()
             except Exception: pass
 
-    # Phase 3: Artifacts
-    print("[Biz/Phase 3] Generating artifacts...")
-    # Wrap biz_scan as ast_result-compatible dict for _build_meta
-    biz_scan_compat = {
-        "findings": biz_scan.get("violations", []),
-        "stats": biz_scan.get("stats", {}),
-        "elapsed_seconds": biz_scan.get("elapsed_seconds", 0),
+    # ── Generate Final Artifacts ──
+    print("[Biz/Final] Generating artifacts...")
+    
+    # Save findings
+    _write_json(out / "findings.json", findings)
+    
+    # Build meta
+    repo_files = list(iter_repo_files(config.repo))
+    total_turns = sum(s.get("turns", 0) for s in stage_results.values())
+    meta = {
+        "tool": "SecAgent-Biz",
+        "version": __version__,
+        "generated_at": now_iso(),
+        "elapsed_seconds": round(time.time() - t0, 2),
+        "target_commit": commit,
+        "mode": "biz",
+        "stages": {k: {"turns": v.get("turns", 0), "findings": len(v.get("findings", []))}
+                   for k, v in stage_results.items()},
+        "config": {
+            "repo": str(config.repo), "model": config.model,
+            "live_url": config.live_url, "max_turns": config.max_turns,
+        },
     }
-    meta = _build_meta(config, commit, len(repo_files), t0, biz_scan_compat,
-                       analyst_result, reviewer_result, "biz")
-    _save_artifacts(out, meta, findings, [], analyst_result, reviewer_result, reviewer_impl)
+    _write_json(out / "run.json", {
+        **meta,
+        "finding_counts": {
+            "total": len(findings),
+            "by_severity": dict(Counter(f.get("severity") for f in findings)),
+        },
+    })
+    
+    # Report
+    report = render_report(
+        meta=meta, analyst=_compact_result(None) or {},
+        reviewer=None, findings=findings, rule_leads=[], probes=[],
+    )
+    (out / "report.md").write_text(report, encoding="utf-8")
+    
+    # Dashboard
+    try:
+        from .dashboard import generate_dashboard
+        dp = out / "dashboard.html"
+        generate_dashboard(findings, str(dp), embed=False, findings_path=str(out / "findings.json"))
+        print(f"  Dashboard: {dp}")
+    except Exception as e:
+        print(f"  [WARN] Dashboard failed: {e}")
+    
+    # Visualizer
+    try:
+        viz_src = Path(__file__).resolve().parent / "run_visualizer.html"
+        if viz_src.exists():
+            (out / "run_visualizer.html").write_text(viz_src.read_text(encoding="utf-8"), encoding="utf-8")
+            print(f"  Visualizer: {out / 'run_visualizer.html'}")
+    except Exception:
+        pass
 
     elapsed = round(time.time() - t0, 1)
-    print(f"\n[Biz] Complete in {elapsed}s | {len(findings)} findings")
-    return {"meta": meta, "findings": findings, "biz_scan": biz_scan,
-            "result": analyst_result, "reviewer_result": reviewer_result,
-            "out_dir": str(out)}
+    print(f"\n[Biz] Complete in {elapsed}s | {len(findings)} findings | {total_turns} total turns")
+    print(f"  Stage reports: stage1_report.md, stage2_report.md, stage3_report.md, stage4_report.md")
+    
+    return {
+        "meta": meta, "findings": findings,
+        "stage_results": stage_results,
+        "out_dir": str(out),
+    }
 
 
 # ================================================================

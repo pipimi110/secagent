@@ -1,0 +1,288 @@
+{
+  "tool": "SecAgent-biz",
+  "version": "0.1.0",
+  "generated_at": "2026-12-30T07:00:09+08:00",
+  "elapsed_seconds": 97.88,
+  "target_commit": "unknown",
+  "mode": "biz",
+  "phases": {
+    "ast": {
+      "elapsed": 0.36,
+      "findings": 31,
+      "stats": {
+        "files_scanned": 35,
+        "files_parsed": 34,
+        "files_failed": 1,
+        "template_findings": 14
+      }
+    },
+    "analyst": {
+      "role": "analyst",
+      "turns": 20,
+      "stop_reason": "finished",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 495073,
+        "completion_tokens": 14758,
+        "total_tokens": 509831
+      },
+      "stats": {
+        "submit_finding": 4,
+        "http_probe": 9,
+        "finish": 1
+      },
+      "files_read": {
+        "app/wiki/views.py": 467,
+        "app/account/views.py": 254,
+        "app/account/decorators.py": 82,
+        "app/wiki/urls.py": 60,
+        "app/ydata/views.py": 149,
+        "app/ylab/views.py": 48,
+        "app/ylab/urls.py": 9,
+        "app/ydata/urls.py": 10,
+        "urls.py": 64
+      },
+      "probes": [
+        {
+          "method": "GET",
+          "path": "/",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\"\n\"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\n\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"zh\" lang=\"zh\">\n\n  <head>\n    <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/>\n    <meta name=\"google-site-verification\" content=\"2dFdZjchnNfxrEjgxT9Uj_oeqHOtAcEykLwQZ5HCbSY\" />\n    <link REL=\"SHORTCUT ICON\" HREF=\"/ymedia/images/favicon.ico\">\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/main.css\" />\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/home.css\" />\n    <title>首页 - YLinux.org</title>\n    <link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS 2.0\" href=\"/wiki/topic/news/\" />\n    <script type=\"text/javascript\" src=\"/ymedia/js/jquery-1.6.2.min.js\" ></script>\n    <script type=\"text/javascript\" src=\"/ymedia/js/ylinux.js\" ></script>\n  </head>\n\n  <!-- body 用 container 包容，分4块： header,navigator,content,footer -->  \n  <body>\n    <div id=\"container\">\n\n      <div id=\"header\">\n\n        <div id=\"logo\"><a href=\"/\"><img src=\"/ymedia/images/ylinux-logo.gif\" alt=\"YLinux\"/></a></div>\n        <div id=\"welcome\"><span>我们不只关注 GNU/Linux ！</span></div>\n\n        <div class=\"right\">\n\n          <div id=\"tools\">\n            <form method=\"get\" action=\"http://www.google.com/search\" target=\"google_window\">\n              <input type=\"text\" name=\"as_q\" size=\"16\" maxlength=\"255\" value=\"\" id=\"s\"/>\n              <input type=\"image\" src=\"/ymedia/images/btn_search_box.gif\" width=\"27\" height=\"24\" id=\"go\" alt=\"Search\" title=\"Search\" />\n              <!--<input type=\"submit\" name=\"sa\" value=\"搜索\"/>-->\n              <input name=\"as_sitesearch\" value=\"ylinux.org\" type=\"hidden\"/>\n              <input name=\"newwindow\" value=\"1\" type=\"hidden\"/>\n              <input name=\"complete\" value=\"1\" type=\"hidden\"/>\n              <input name=\"forid\" value=\"zh-CN\" type=\"hidden\"/>\n              <input type=\"hidden\" name=\"num\" value=\"10\"/>\n              <input name=\"btnG\" value=\"Google+%E6%90%9C%E7%B4%A2&\" type=\"hidden\"/>\n              <input name=\"as_ft\" value=\"1\" type=\"hidden\"/>\n              <input name=\"as_qdr\" value=\"all\" type=\"hidden\"/>\n              <input name=\"as_occt\" value=\"any\" type=\"hidden\"/>\n              <input name=\"as_dt\" value=\"i\" type=\"hidden\"/>\n            </form>\n          </div>\n\n          <div id=\"account\">\n            \n            <!--<a href=\"/account/login/\">登录</a> <a href=\"/account/register/\"><b>注册</b></a>-->\n            <span id=\"login\"><button type=\"button\" onclick=\"javascript: ajax_create_login()\">登录</button></span>\n            <span id=\"register\"><button type=\"button\">注册</button></span>\n            \n          </div>\n\n        </div>\n\n        <div id=\"navigator\">\n          <span>\n            <a href=\"/\" title=\"YLinux.org 的主页\">首页</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">新闻</a>\n            <a href=\"/me\" title=\"此部分还在开发中 ...\">ME</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">项目</a>\n            <a href=\"/wiki\" title=\"综合知识之库\">知识库</a>\n          </span>\n          <a href=\"/wiki/topic/news/\"><img src=\"/ymedia/images/feed.gif\" alt=\"订阅最近动态\"/></a>\n        </div>\n\n      </div>\n      <!-- 结束 header -->\n\n\n\n      <!-- 开始 content -->\n      <div id=\"content\">\n      \n<script type=\"text/javascript\">\n\n    $(document).ready( function () {\n\n        // 显示更新信息\n        $(\"#show-update\").load(\"/wiki/show_update/ajax/\", function () {\n            $(this).addClass(\"list-catalog-done\");\n        });\n\n    });\n\n</script>\n\n<span class=\"welcome-newuser\">欢迎新用户：<a href=\"/account/1/\">admin</a></span>\n<div class=\"intro\">\n\n<p>\n  YLinux 社区研究中文计算机科学，不只是 GNU/Linux 。中文计算机科学应该是这样：“<span class=\"ylinux-goal\">任何以中文为母语的人，都能够使用中文和计算机进行交流</span>”。始学之，未存则建之。\n</p>\n\n</div>\n\n\n<div id=\"show-update\">\n</div>\n\n      </div>\n      <!-- 结束 content -->\n\n      <!-- 开始 footer -->\n      <div id=\"footer\">\n        版权 &copy <a href=\"http://ylinux.org\">YLinux.org</a> |\n        <a href=\"/about\">关于</a> |\n        <a href=\"/contact\">联系</a> |\n      </div>\n      <!-- 结束 footer -->\n      \n    </div>\n",
+          "note": "确认站点可达与首页内容"
+        },
+        {
+          "method": "GET",
+          "path": "/wiki/post/1/editAJAX/",
+          "status": 302,
+          "location": "http://192.168.229.128:8001/account/login/?next=/wiki/post/1/editAJAX/",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证 editPostAJAX 路由存在及未登录时行为"
+        },
+        {
+          "method": "GET",
+          "path": "/wiki/post/1/",
+          "status": 302,
+          "location": "http://192.168.229.128:8001/wiki/post_not_exist/1/",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "确认 wiki post 视图与帖子是否公开可读"
+        },
+        {
+          "method": "GET",
+          "path": "/lab/time",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "datetime.datetime(2026, 12, 30, 6, 59, 7, 28381)<script type=\"text/javascript\">parent.ajax_callback(0);parent.createUploadForm()</script>",
+          "note": "验证 /lab/ 路由确已挂载"
+        },
+        {
+          "method": "GET",
+          "path": "/account/logout?next=http://example.com/evil",
+          "status": 301,
+          "location": "http://192.168.229.128:8001/account/logout/?next=http://example.com/evil",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证 logout 视图是否把 next 参数直接用作重定向目标（未认证会话无副作用）"
+        },
+        {
+          "method": "GET",
+          "path": "/account/login?next=http://example.com/evil",
+          "status": 301,
+          "location": "http://192.168.229.128:8001/account/login/?next=http://example.com/evil",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证 login 视图是否接收 next 作为登录后跳转"
+        },
+        {
+          "method": "GET",
+          "path": "/account/logout/?next=http://example.com/evil",
+          "status": 302,
+          "location": "http://example.com/evil",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证 logout 的 next 参数是否直接成为 Location 头（开放重定向）"
+        },
+        {
+          "method": "GET",
+          "path": "/ydata/attachment/1/",
+          "status": 404,
+          "location": "",
+          "content_type": "text/html",
+          "body": "\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\">\n<html lang=\"en\">\n<head>\n  <meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n  <title>Page not found at /ydata/attachment/1/</title>\n  <meta name=\"robots\" content=\"NONE,NOARCHIVE\">\n  <style type=\"text/css\">\n    html * { padding:0; margin:0; }\n    body * { padding:10px 20px; }\n    body * * { padding:0; }\n    body { font:small sans-serif; background:#eee; }\n    body>div { border-bottom:1px solid #ddd; }\n    h1 { font-weight:normal; margin-bottom:.4em; }\n    h1 span { font-size:60%; color:#666; font-weight:normal; }\n    table { border:none; border-collapse: collapse; width:100%; }\n    td, th { vertical-align:top; padding:2px 3px; }\n    th { width:12em; text-align:right; color:#666; padding-right:.5em; }\n    #info { background:#f6f6f6; }\n    #info ol { margin: 0.5em 4em; }\n    #info ol li { font-family: monospace; }\n    #summary { background: #ffc; }\n    #explanation { background:#eee; border-bottom: 0px none; }\n  </style>\n</head>\n<body>\n  <div id=\"summary\">\n    <h1>Page not found <span>(404)</span></h1>\n    <table class=\"meta\">\n      <tr>\n        <th>Request Method:</th>\n        <td>GET</td>\n      </tr>\n      <tr>\n        <th>Request URL:</th>\n      <td>http://192.168.229.128:8001/ydata/attachment/1/</td>\n      </tr>\n    </table>\n  </div>\n  <div id=\"info\">\n    \n      <p>No Attachment matches the given query.</p>\n    \n  </div>\n\n  <div id=\"explanation\">\n    <p>\n      You're seeing this error because you have <code>DEBUG = True</code> in\n      your Django settings file. Change that to <code>False</code>, and Django\n      will display a standard 404 page.\n    </p>\n  </div>\n</body>\n</html>\n",
+          "note": "对照：show_attachment 是否匿名可达"
+        },
+        {
+          "method": "GET",
+          "path": "/ymedia/",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "\n<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"en\" lang=\"en\">\n  <head>\n    <meta http-equiv=\"Content-type\" content=\"text/html; charset=utf-8\" />\n    <meta http-equiv=\"Content-Language\" content=\"en-us\" />\n    <meta name=\"robots\" content=\"NONE,NOARCHIVE\" />\n    <title>Index of /</title>\n  </head>\n  <body>\n    <h1>Index of /</h1>\n    <ul>\n      \n      \n      <li><a href=\"robots.txt\">robots.txt</a></li>\n      \n      <li><a href=\"bbs/\">bbs/</a></li>\n      \n      <li><a href=\"themes/\">themes/</a></li>\n      \n      <li><a href=\"images/\">images/</a></li>\n      \n      <li><a href=\"js/\">js/</a></li>\n      \n      <li><a href=\"1g1gasset/\">1g1gasset/</a></li>\n      \n      <li><a href=\"ydata/\">ydata/</a></li>\n      \n    </ul>\n  </body>\n</html>\n",
+          "note": "验证 DEBUG 模式下的 django.views.static.serve + show_indexes=True 是否暴露目录列举"
+        }
+      ],
+      "final": {
+        "summary": "本轮以业务逻辑/访问控制为主线审计 ylinux_old-master（Python2/Django1.x 风格）。\n\n已提交 3 条经核实发现：\n- F-001 [access_control/CWE-639, medium] app/wiki/views.py:447-460 editPostAJAX 仅 @login_required，缺 post.user == request.user 归属校验，任意登录用户可遍历 postID 覆写他人帖子正文（同文件 del_post/edit_topic/manage_topic 均有归属校验，属遗漏）。已用 http_probe 确认 /wiki/post/<id>/editAJAX/ 路由存在且仅由登录取舍（302→登录页）。\n- F-002 [access_control/CWE-306, medium] app/ylab/views.py:37-48 update_post_profile 无任何认证/授权/方法限制，直接挂在顶层 ^lab/ 下（urls.py:31），匿名 GET 即触发全表 Post 重写（touser/updated + save()），可反复调用做写入放大。已实测 /lab/time 返回 200 证明路由挂载；对 update_post_profile 的探测被工具的状态变更保护拒绝。\n- F-003 [open_redirect/CWE-601, medium] app/account/views.py:55-60 logout 把 request.GET['next'] 原样传入 HttpResponseRedirect，且无 @login_required；login 视图第 44/38 行同样把 next 存入 session 后直接跳转。已通过 http_probe 实测：GET /account/logout/?next=http://example.com/evil → 302 Location: http://example.com/evil。\n\n另外通过 http_probe 观察到两处未单独提交但值得记录的环境问题：DEBUG 已在线上开启（404 页面显示出 Django DEBUG 诊断页并要求改 settings），且 urls.py:59-63 在 DEBUG 下用 django.views.static.serve + show_indexes=True 暴露 MEDIA_ROOT，GET /ymedia/ 返回 \"Index of /\" 目录列举（含 robots.txt、themes/、images/、js/、1g1gasset/、ydata/ 等目录）；MEDIA_ROOT 下的 ydata/ 上传附件目录因此可被枚举。同时 u'WebKit' in request.META['HTTP_USER_AGENT']（web:18001/ydata/views.py:138）缺 UA 头即 500 崩溃。",
+        "coverage": "已读/检查：urls.py（全局路由映射，确认 /lab/、/ydata/、/wiki/、/account/ 均挂载）、app/account/views.py（全文件 254 行，含 login/logout/register/register 流程/password_reset_request/password_reset/ajax_login/ajax_logout）、app/account/decorators.py（_CheckLogin 实现）、app/wiki/views.py（全文件 467 行，覆盖 add_post/add_topic/edit_topic/manage_topic/del_post/replayAJAX/editPostAJAX/ajax_* 全部写操作）、app/wiki/urls.py、app/ydata/views.py（upload_single_file/show_attachment/remove_attachment/download_attachment）、app/ydata/urls.py、app/ylab/views.py + urls.py。动态验证：GET /、/wiki/post/1/editAJAX/、/wiki/post/1/、/lab/time、/account/logout?next=…、/account/logout/?next=…、/account/login?next=…、/ydata/attachment/1/、/ymedia/。\n\n未覆盖（受轮次预算限制）：app/admin/views.py（permission_required 管理的后台 CRUD、reboot 的 os.popen/os.system 命令注入）、lib/ylinux_xmlrpc.py（多个无认证写方法：delete_topic/delete_all_topic/new_media/edit_topic/new_topic/blogger_deletePost，以及 /xmlrpc/ 端点是否要求认证）、app/sessions/models.py:67 pickle.loads（反序列化）、app/bbs 与 app/me 视图、app/syndication/views.py、ydata/models.py 的 Catalog.has_access 实现是否完备、app/ydata/util.py:171-175 的 IP 头处理、templates 中 body_html|safe 的 Markdown 渲染链（wiki/utils.py render_post）是否做白名单过滤。这些已由 ast_scan 标记为 HIGH 线索但本轮未逐一 read_file 确认。",
+        "open_questions": "1) app/admin/views.py:359-365 reboot 视图（permission_required）中 os.popen/os.system 的参数是否含用户可控值，需确认是否构成命令注入；2) lib/ylinux_xmlrpc.py 多个无认证写方法是否真的注册到 django_xmlrpc 的 handle_xmlrpc 且不需要 XML-RPC 认证（若是则为匿名全站内容删改，severity 可能远高于本轮 3 条）；3) app/sessions/models.py:67 pickle.loads 的数据来源是否为 Cookie/数据库（Cookie 可控即为严重反序列化）；4) Catalog.has_access 的实现是否可能被绕过（决定 replayAJAX/add_post 的目录级授权是否有效）；5) ydata/views.py download_attachment 被 http_probe 状态变更规则拦截（因视图内在 a.dtimes+=1; a.save()），未实测其匿名可达性；6) 环境层面 DEBUG=True 与 /ymedia/ 目录列举是否属于部署配置而非仓库问题，建议单独出具 misconfiguration 报告。"
+      },
+      "started_at": "2026-12-30T06:58:31+08:00",
+      "finished_at": "2026-12-30T06:59:45+08:00"
+    },
+    "reviewer": {
+      "role": "reviewer",
+      "turns": 10,
+      "stop_reason": "finished",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 118658,
+        "completion_tokens": 3895,
+        "total_tokens": 122553
+      },
+      "stats": {
+        "http_probe": 3,
+        "submit_review": 3,
+        "finish_review": 1
+      },
+      "files_read": {
+        "app/wiki/views.py": 467,
+        "templates/wiki/editPostAJAX.html": 21,
+        "app/ylab/views.py": 48,
+        "app/ylab/urls.py": 9,
+        "urls.py": 64,
+        "app/account/views.py": 80,
+        "settings.py": 120,
+        "app/account/middleware.py": 85
+      },
+      "probes": [
+        {
+          "method": "GET",
+          "path": "/account/logout/?next=http://example.com/evil",
+          "status": 302,
+          "location": "http://example.com/evil",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证开放重定向断言（F-003），只读 GET，仅触发登出无副作用"
+        },
+        {
+          "method": "GET",
+          "path": "/wiki/post/1/editAJAX/",
+          "status": 302,
+          "location": "http://192.168.229.128:8001/account/login/?next=/wiki/post/1/editAJAX/",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证 F-001 的 editPostAJAX 仅被登录装饰器拦截，未登录返回 302 登录页"
+        },
+        {
+          "method": "GET",
+          "path": "/lab/time",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "datetime.datetime(2026, 12, 30, 6, 59, 57, 595844)<script type=\"text/javascript\">parent.ajax_callback(0);parent.createUploadForm()</script>",
+          "note": "验证 /lab/ 路由已挂载且无需登录（F-002 前置条件）"
+        }
+      ],
+      "final": {
+        "summary": "三条发现全部复核为 confirmed，均经独立代码检查（未复述第一轮结论），其中两条还做了只读动态验证。F-001：app/wiki/views.py:447-467 editPostAJAX 只有 @login_required，get_object_or_404 后直接写 post.body/post.save()，确无 post.user == request.user 校验，而同文件 del_post(277) 等有归属校验，属明确遗漏；postID 连续可枚举、模板 editPostAJAX.html:19 用 |safe 渲染 body_html，IDOR + 存储型 XSS 链条成立；我自行探测 /wiki/post/1/editAJAX/ 得 302→登录页印证路由与鉴权层级。F-002：app/ylab/views.py:37-48 update_post_profile 无任何认证/授权/方法限制且全表 save()，urls.py:31 + app/ylab/urls.py:8 暴露为 /lab/update_post_profile；我自行探测 /lab/time 返回 200 且含 datetime+<script>，独立证明该模块匿名可达。F-003：app/account/views.py:55-60 把 GET next 原样传入 HttpResponseRedirect，我自行 http_probe 复现 302 Location: http://example.com/evil，开放重定向成立，login 分支(44/38)同根因但需 test_cookie 可达性略弱。整体无明显夸大，severity 均为 medium 合理；两条 verification 均为 partially_verified 且如实说明未执行写操作，未见把代码推断冒充已执行验证。补充观察：ylab/views.py:24 upload_single_file 同样无认证且直接取 req.FILES.values()[0]，可能是第一轮遗漏的候选点，建议另开条目评估。",
+        "coverage": "app/wiki/views.py(260-300,430-467)、templates/wiki/editPostAJAX.html、app/ylab/views.py(全文)、app/ylab/urls.py、urls.py、app/account/views.py(1-80)、app/account/middleware.py、settings.py MIDDLEWARE_CLASSES；http_probe: /wiki/post/1/editAJAX/、/lab/time、/account/logout/?next=http://example.com/evil"
+      },
+      "started_at": "2026-12-30T06:59:45+08:00",
+      "finished_at": "2026-12-30T07:00:09+08:00"
+    }
+  },
+  "config": {
+    "repo": "D:\\code\\aiAgent_my_proj\\SEC4AI\\ylinux_old-master",
+    "model": "deepseek-v4.1-flash-1214",
+    "api_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "live_url": "http://192.168.229.128:8001",
+    "enable_review": true,
+    "max_turns": 20,
+    "review_max_turns": 10,
+    "file_count": 345
+  },
+  "reviews": [
+    {
+      "finding_id": "F-001",
+      "verdict": "confirmed",
+      "reason": "独立复核代码：app/wiki/views.py:447-467 的 editPostAJAX 仅有 @login_required，get_object_or_404(Post, pk=postID) 后直接 post.body = post_body; post.save()，全文确无 post.user == request.user 比较；同文件 del_post（271-278 行有 if post.user != request.user → 403）、edit_topic/manage_topic 均有归属校验，构成明确的遗漏而非有意设计。中间件 settings.py:98-104 只注入 request.user，不做对象级授权。postID 为 URL 连续整数可枚举，模板 templates/wiki/editPostAJAX.html:19 用 {{ post.body_html|safe }}，故篡改后的正文会以未转义 HTML 呈现给受害者/管理员浏览者（连带存储型 XSS 的可信度成立）。我自行 http_probe GET /wiki/post/1/editAJAX/ 得到 302 → /account/login/?next=...，确认路由存在且只被登录检查拦截。写操作未执行属谨慎处理，代码证据足以支撑。唯一需修正的小瑕疵：finding 称 456 行有 request.POST.get('body', None)，实际是 456；引用行号与原文一致，未张冠李戴；severity=medium 合理（需登录、可完整篡改他人内容）。",
+      "evidence": [
+        {
+          "path": "app/wiki/views.py",
+          "line": 447,
+          "end_line": 460,
+          "quote": "@login_required\n@render_to('wiki/editPostAJAX.html')\ndef editPostAJAX(request, postID):\n\n    post = get_object_or_404(Post, pk = postID)"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 277,
+          "end_line": 278,
+          "quote": "    if post.user != request.user:\n        return HttpResponseForbidden('<h1>您没有这个权限！</h1>')"
+        },
+        {
+          "path": "templates/wiki/editPostAJAX.html",
+          "line": 19,
+          "end_line": 19,
+          "quote": "    {{ post.body_html|safe }}"
+        }
+      ]
+    },
+    {
+      "finding_id": "F-002",
+      "verdict": "confirmed",
+      "reason": "代码核实：app/ylab/views.py:37-48 的 update_post_profile 无任何装饰器（同文件第 9 行已 import login_required/permission_required 却未用于此视图），也无 request.method 判断，直接遍历 Post.objects.all() 逐条改 touser/updated 后 p.save()；app/ylab/urls.py:8 将其映射为 /lab/update_post_profile，urls.py:31 挂在根 URLConf。我自行 http_probe GET /lab/time 返回 200 且响应体含 datetime 与 <script>，独立证明 /lab/ 模块无需登录即可达，与发现的前置条件一致。故匿名 GET 即可触发全表重写成立（未实际调用该端点，避免副作用，属合理）。小瑕疵：impact 中“依赖 -updated 排序被重置/写入放大”的部分表述偏推断，且把 upload_single_file 的无认证一并提及但未列为发现，不影响本条核心结论；severity=medium 恰当。",
+      "evidence": [
+        {
+          "path": "app/ylab/views.py",
+          "line": 37,
+          "end_line": 46,
+          "quote": "def update_post_profile(req):\n    \n    posts = Post.objects.all()\n    for p in posts:"
+        },
+        {
+          "path": "app/ylab/urls.py",
+          "line": 8,
+          "end_line": 8,
+          "quote": "    url(r'^update_post_profile$', 'update_post_profile', name='update_post_profile'),"
+        },
+        {
+          "path": "urls.py",
+          "line": 31,
+          "end_line": 31,
+          "quote": "    (r'^lab/', include('ylinux.app.ylab.urls', namespace='lab')),"
+        }
+      ]
+    },
+    {
+      "finding_id": "F-003",
+      "verdict": "confirmed",
+      "reason": "独立复核：app/account/views.py:55-60 logout 取 request.GET.get('next') 后直接 return HttpResponseRedirect(previous_url or '/')，无 is_safe_url/url_has_allowed_host_and_scheme 之类的同源校验，该视图亦无 @login_required（第 54 行注释掉了）。我自行 http_probe GET /account/logout/?next=http://example.com/evil 实测返回 302，Location 为 http://example.com/evil，外部 URL 被原样写入响应头，匿名可触发，与 verification 描述一致（verified 非虚构）。同类根因确在 login：第 44 行 request.session['login_redirect_url'] = request.GET.get('next') 未校验，第 38 行登录成功后直接跳转（但该分支需通过 test_cookie，可达性略弱于 logout，finding 已如实标注）。无更简单的非安全解释。severity=medium 合理，CVSS 中 C:L/I:L 略偏保守夸张但属可接受区间，不影响成立结论。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 55,
+          "end_line": 60,
+          "quote": "def logout(request):\n    #from django.contrib.auth import logout\n    from account import logout\n    previous_url = request.GET.get('next')\n    logout(request)\n    return HttpResponseRedirect(previous_url or '/')"
+        },
+        {
+          "path": "app/account/views.py",
+          "line": 44,
+          "end_line": 44,
+          "quote": "        request.session['login_redirect_url'] = request.GET.get('next')"
+        }
+      ]
+    }
+  ],
+  "finding_counts": {
+    "total": 3,
+    "by_severity": {
+      "medium": 3
+    },
+    "by_verdict": {
+      "confirmed": 3
+    }
+  }
+}

@@ -1,0 +1,233 @@
+[
+  {
+    "category": "access_control",
+    "confidence": "high",
+    "cwe": "CWE-639",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "Low — 需要普通用户权限",
+      "UI": "None — 无需用户参与",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "None — 不影响机密性",
+      "I": "High — 数据可被完全篡改",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+    "evidence": [
+      {
+        "path": "app/wiki/views.py",
+        "line": 447,
+        "end_line": 449,
+        "quote": "@login_required\n@render_to('wiki/editPostAJAX.html')\ndef editPostAJAX(request, postID):"
+      },
+      {
+        "path": "app/wiki/views.py",
+        "line": 456,
+        "end_line": 460,
+        "quote": "    post_body = request.POST.get('body', None)\n    if not post_body:\n        return HttpResponse(u'error: No contents found!')\n    post.body = post_body\n    post.save()"
+      },
+      {
+        "path": "app/wiki/views.py",
+        "line": 271,
+        "end_line": 272,
+        "quote": "@login_required\ndef del_post (request, id):"
+      },
+      {
+        "path": "app/wiki/views.py",
+        "line": 277,
+        "end_line": 278,
+        "quote": "    if post.user != request.user:\n        return HttpResponseForbidden('<h1>您没有这个权限！</h1>')"
+      }
+    ],
+    "impact": "任意登录用户可修改站点上任何人的帖子内容（IDOR/越权写入），可篡改公告或管理员帖子。由于 body_html 在模板中经 |safe 渲染（templates/wiki/editPostAJAX.html:19、post.html:12），还可把存储型 XSS 载荷注入到他人/管理员浏览的页面。",
+    "poc": "前置条件：需要任意一个已注册的普通账号 <USER>/<PASSWORD>；需要目标帖子 ID（可递增枚举，已通过 /wiki/post/1/ 观察到不存在的 ID 会被重定向到 /wiki/post_not_exist/1/，说明 ID 为连续整数且枚举可区分存在性）。\n\n路由（app/wiki/urls.py:54）：`/wiki/post/(?P<postID>\\d+)/editAJAX/`\n\n1）信息确认：未登录时访问会 302 到登录页（已实测）。\n```bash\ncurl -i 'http://192.168.229.128:8001/wiki/post/1/editAJAX/'\n# -> 302 Location: /account/login/?next=/wiki/post/1/editAJAX/\n```\n\n2）以普通用户 A 登录取得 sessionid，先 GET 目标帖子（他人或管理员）内容：\n```bash\ncurl -s 'http://192.168.229.128:8001/wiki/post/<VICTIM_POST_ID>/editAJAX/' \\\n  -H 'Cookie: sessionid=<A_SESSION_ID>' | head -50\n# 返回 editPostAJAX.html，其中 {{ post.body_html|safe }} 为受害者帖子正文\n```\n\n3）以 A 身份覆写受害者帖子（该视图无归属校验）：\n```bash\ncurl -s -X POST 'http://192.168.229.128:8001/wiki/post/<VICTIM_POST_ID>/editAJAX/' \\\n  -H 'Cookie: sessionid=<A_SESSION_ID>' \\\n  --data-urlencode 'body=owned by attacker' -i\n```\n\n4）等待 postID+1 重复即可批量篡改全站帖子。\n预期效果：返回 200，响应中 `method=POST` 与修改后的 body；数据库中该 Post 记录的 user 仍为受害者，但正文已变为攻击者内容。\n（该 POST 为写操作，按审计规则本环境禁止执行，下方 verification 如实记录为部分验证。）",
+    "preconditions": "需要任意一个已注册并登录的普通账号（@login_required 即可通过）；需要目标 Post 的 ID（连续整数，可枚举）",
+    "remediation": "在 editPostAJAX 取到 post 后立即做对象级归属校验，与 del_post/edit_topic 保持一致：\n\n    post = get_object_or_404(Post, pk=postID)\n    if post.user != request.user and not request.user.has_perm('ydata.edit_topic'):\n        return HttpResponseForbidden('<h1>您没有这个权限！</h1>')\n\n建议把「对象归属校验」抽成统一装饰器，并全项目排查同类的 @login_required 但不校验对象 owner 的视图。",
+    "severity": "medium",
+    "sink": "app/wiki/views.py:449-460 editPostAJAX：post = get_object_or_404(Post, pk=postID) 后直接 post.body = post_body; post.save()，缺少 post.user == request.user 校验",
+    "source": "URL 中的 postID（连续整数，可遍历）+ POST 参数 body（任意文本）",
+    "summary": "app/wiki/views.py 的 editPostAJAX 只用 @login_required 限制登录，随后 get_object_or_404(Post, pk=postID) 取对象，将 request.POST['body'] 直接写入 post.body 并 post.save()，全程没有校验 post.user == request.user。同一文件同类的写操作均做了归属校验（del_post 有 if post.user != request.user，edit_topic / manage_topic 有 if topic.user != request.user），可见此处是遗漏。postID 为 URL 中递增整数，任意低权限登录用户可遍历 postID 覆写站点上任何帖子（含他人/管理员帖子）的正文，并连带把该帖设为 topic.last_post / catalog.last_post。",
+    "title": "editPostAJAX 缺少归属校验，任意登录用户可篡改他人帖子（IDOR）",
+    "verification": {
+      "method": "code_review + http_probe（只读 GET，未执行写操作）",
+      "observed": "http_probe GET /wiki/post/1/editAJAX/ 返回 302 → Location: http://192.168.229.128:8001/account/login/?next=/wiki/post/1/editAJAX/，证明路由 /wiki/post/<postID>/editAJAX/ 存在且仅被 @login_required 拦截（跳登录页而非 403/权限错误）；http_probe GET /wiki/post/1/ 返回 302 → /wiki/post_not_exist/1/，说明 postID 为连续整数且不存在 ID 可区分。POST 写操作按审计规则（禁止写请求、禁止提交表单）未执行，因此以 partially_verified 提交；代码层已确认 editPostAJAX 内无任何 post.user == request.user 比较，而相邻的 del_post/edit_topic/manage_topic 均有该比较。",
+      "status": "partially_verified"
+    },
+    "id": "F-001",
+    "dynamic_evidence": "",
+    "cvss_score": 6.4,
+    "review": {
+      "verdict": "confirmed",
+      "reason": "独立复核代码：app/wiki/views.py:447-467 的 editPostAJAX 仅有 @login_required，get_object_or_404(Post, pk=postID) 后直接 post.body = post_body; post.save()，全文确无 post.user == request.user 比较；同文件 del_post（271-278 行有 if post.user != request.user → 403）、edit_topic/manage_topic 均有归属校验，构成明确的遗漏而非有意设计。中间件 settings.py:98-104 只注入 request.user，不做对象级授权。postID 为 URL 连续整数可枚举，模板 templates/wiki/editPostAJAX.html:19 用 {{ post.body_html|safe }}，故篡改后的正文会以未转义 HTML 呈现给受害者/管理员浏览者（连带存储型 XSS 的可信度成立）。我自行 http_probe GET /wiki/post/1/editAJAX/ 得到 302 → /account/login/?next=...，确认路由存在且只被登录检查拦截。写操作未执行属谨慎处理，代码证据足以支撑。唯一需修正的小瑕疵：finding 称 456 行有 request.POST.get('body', None)，实际是 456；引用行号与原文一致，未张冠李戴；severity=medium 合理（需登录、可完整篡改他人内容）。",
+      "evidence": [
+        {
+          "path": "app/wiki/views.py",
+          "line": 447,
+          "end_line": 460,
+          "quote": "@login_required\n@render_to('wiki/editPostAJAX.html')\ndef editPostAJAX(request, postID):\n\n    post = get_object_or_404(Post, pk = postID)"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 277,
+          "end_line": 278,
+          "quote": "    if post.user != request.user:\n        return HttpResponseForbidden('<h1>您没有这个权限！</h1>')"
+        },
+        {
+          "path": "templates/wiki/editPostAJAX.html",
+          "line": 19,
+          "end_line": 19,
+          "quote": "    {{ post.body_html|safe }}"
+        }
+      ]
+    }
+  },
+  {
+    "category": "access_control",
+    "confidence": "high",
+    "cwe": "CWE-306",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "None — 无需任何身份认证",
+      "UI": "None — 无需用户参与",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "None — 不影响机密性",
+      "I": "Low — 数据可被部分修改",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+    "evidence": [
+      {
+        "path": "app/ylab/views.py",
+        "line": 37,
+        "end_line": 45,
+        "quote": "def update_post_profile(req):\n    \n    posts = Post.objects.all()\n    for p in posts:\n        if p.parent:\n            p.touser = p.parent.user\n        else:\n            p.touser = p.topic.user\n        p.updated = p.created\n        p.save()"
+      },
+      {
+        "path": "app/ylab/urls.py",
+        "line": 5,
+        "end_line": 9,
+        "quote": "urlpatterns = patterns('ylab.views',\n    url(r'^time$', 'time', name='time'),\n    url(r'^uploadsf$', 'upload_single_file', name='uploadsf'),\n    url(r'^update_post_profile$', 'update_post_profile', name='update_post_profile'),\n)"
+      },
+      {
+        "path": "urls.py",
+        "line": 31,
+        "end_line": 31,
+        "quote": "    (r'^lab/', include('ylinux.app.ylab.urls', namespace='lab')),"
+      }
+    ],
+    "impact": "未认证的 Internet 访问者可任意触发全站数据维护任务：遍历并 save() 数据库中每一条 Post，将 touser 重写为 topic/parent 作者、把 updated 回退为 created。这会使全站“最新帖/热门帖”排序（依赖 -updated）被重置、依赖 touser 的回复引导/权限判定错乱，且可被反复触发做持续的写入放大（对無索引全表循环 save）。",
+    "poc": "前置条件：无需认证、无需任何参数。\n\n路由（urls.py:31 + app/ylab/urls.py:8）：`/lab/update_post_profile`\n\n1）确认 /lab/ 路由已挂载（已实测）：\n```bash\ncurl -i 'http://192.168.229.128:8001/lab/time'\n# -> 200，返回 datetime.datetime(...) 与一段 <script>\n```\n\n2）触发全表重写（无需 Cookie）：\n```bash\ncurl -i 'http://192.168.229.128:8001/lab/update_post_profile'\n```\n预期效果：返回 200 且正文为「更新 posts 完成!」；数据库所有 Post 的 updated 均等于 created，touser 均被重写。该接口不做方法限制，因此 GET 即可触发（也因为这是写操作，本次审计未实际执行）。",
+    "preconditions": "无（无需登录，无需任何参数，任何能到达站点的匿名攻击者可访问）",
+    "remediation": "删除这个一次性数据迁移视图，或至少：\n1) 加 @login_required 与 @permission_required('ydata.change_post')；\n2) 仅允许 POST 并做 CSRF 校验；\n3) 改用可重入的管理命令（manage.py fix_post_profile）而不是 HTTP 端点，避免将批量写操作暴露为 URL。",
+    "severity": "medium",
+    "sink": "app/ylab/views.py:37-48 update_post_profile：Post.objects.all() 逐条覆写 touser/updated 并 p.save()，无任何认证/授权/方法限制",
+    "source": "未认证的 HTTP 请求本身（无需任何用户输入，urls.py 将 /lab/update_post_profile 直接映射到该视图）",
+    "summary": "app/ylab/views.py 的 update_post_profile 是一个全表批量写操作（遍历 Post.objects.all() 逐条改 touser/updated 并 p.save()），但它没有任何 @login_required / permission_required 装饰器，也没有检查 request.method，并被直接挂到顶层 URL /lab/update_post_profile（urls.py:31 + app/ylab/urls.py:8）。任何未认证访问者只需一个匿名 GET 请求即可触发全库 Post 记录的重写；且该视图用裸循环全表 save()，可被反复调用做写入放大。同文件的 upload_single_file（app/ylab/views.py:24）同样没有登录检查且直接引用 req.FILES.values()[0]。",
+    "title": "未认证可触发的全表数据修改端点 /lab/update_post_profile（缺认证与授权）",
+    "verification": {
+      "method": "code_review + http_probe（只读 GET；写操作被探测工具的保护规则拒绝）",
+      "observed": "http_probe GET /lab/time 返回 200，正文为 `datetime.datetime(2026, 12, 30, 6, 59, 7, 28381)<script type=\"text/javascript\">parent.ajax_callback(0);parent.createUploadForm()</script>`，证实 /lab/ 路由已挂载且该模块无需登录即可访问。对 /lab/update_post_profile 的 GET 探测被 http_probe 内置的“状态变更保护规则”拒绝（ERROR: 路径命中状态变更保护规则（/lab/update_post_profile(?:/|$)）：该 GET 可能修改服务端全局数据），因此未实际触发全表写入，以 partially_verified 提交；代码层已确认该视图无任何认证装饰器。未提供可用的浏览器截图工具，故未附截图。",
+      "status": "partially_verified"
+    },
+    "id": "F-002",
+    "dynamic_evidence": "",
+    "cvss_score": 5.3,
+    "review": {
+      "verdict": "confirmed",
+      "reason": "代码核实：app/ylab/views.py:37-48 的 update_post_profile 无任何装饰器（同文件第 9 行已 import login_required/permission_required 却未用于此视图），也无 request.method 判断，直接遍历 Post.objects.all() 逐条改 touser/updated 后 p.save()；app/ylab/urls.py:8 将其映射为 /lab/update_post_profile，urls.py:31 挂在根 URLConf。我自行 http_probe GET /lab/time 返回 200 且响应体含 datetime 与 <script>，独立证明 /lab/ 模块无需登录即可达，与发现的前置条件一致。故匿名 GET 即可触发全表重写成立（未实际调用该端点，避免副作用，属合理）。小瑕疵：impact 中“依赖 -updated 排序被重置/写入放大”的部分表述偏推断，且把 upload_single_file 的无认证一并提及但未列为发现，不影响本条核心结论；severity=medium 恰当。",
+      "evidence": [
+        {
+          "path": "app/ylab/views.py",
+          "line": 37,
+          "end_line": 46,
+          "quote": "def update_post_profile(req):\n    \n    posts = Post.objects.all()\n    for p in posts:"
+        },
+        {
+          "path": "app/ylab/urls.py",
+          "line": 8,
+          "end_line": 8,
+          "quote": "    url(r'^update_post_profile$', 'update_post_profile', name='update_post_profile'),"
+        },
+        {
+          "path": "urls.py",
+          "line": 31,
+          "end_line": 31,
+          "quote": "    (r'^lab/', include('ylinux.app.ylab.urls', namespace='lab')),"
+        }
+      ]
+    }
+  },
+  {
+    "category": "open_redirect",
+    "confidence": "high",
+    "cwe": "CWE-601",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "None — 无需任何身份认证",
+      "UI": "Required — 需要受害者主动操作（如点击链接、访问页面）",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "Low — 有限信息泄露",
+      "I": "Low — 数据可被部分修改",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+    "evidence": [
+      {
+        "path": "app/account/views.py",
+        "line": 55,
+        "end_line": 60,
+        "quote": "def logout(request):\n    #from django.contrib.auth import logout\n    from account import logout\n    previous_url = request.GET.get('next')\n    logout(request)\n    return HttpResponseRedirect(previous_url or '/')"
+      },
+      {
+        "path": "app/account/views.py",
+        "line": 44,
+        "end_line": 44,
+        "quote": "        request.session['login_redirect_url'] = request.GET.get('next')"
+      },
+      {
+        "path": "app/account/views.py",
+        "line": 38,
+        "end_line": 38,
+        "quote": "                        return HttpResponseRedirect(request.session.get('login_redirect_url','/') or '/')"
+      }
+    ],
+    "impact": "攻击者可以构造形如 https://<站点域名>/account/logout/?next=https://evil.example/login 的链接，利用可信站点的域名和 TLS 证书把受害者送到任意外部站点（典型场景为高保真钓鱼登录页或恶意下载页）；同时该链接会真执行登出，受害者回到“已登出”状态后更容易相信随后出现的假登录表单。同类问题也存在于 login 的 post-auth 跳转（app/account/views.py:44 与 :38）。",
+    "poc": "前置条件：无（无需登录）。\n\n路由：`/account/logout/?next=<TARGET_URL>`（注意 app/account/urls.py 中该路由带尾斜线）\n\n```bash\ncurl -i 'http://192.168.229.128:8001/account/logout/?next=http://example.com/evil'\n```\n\n实测响应（本次已用 http_probe 观察到）：\n```\nHTTP/1.0 302 Found\nLocation: http://example.com/evil\n```\n\n未带尾斜线的 /account/logout?next=... 先得到 301 重定向到 /account/logout/?next=...（Django APPEND_SLASH），最终同样落在外域。\n\n预期效果：任何外部 URL（包括 //evil.example、javascript: 等）均会被原样写入 Location 响应头，形成开放重定向；绕过方式不依赖用户登录。",
+    "preconditions": "无（匿名可达）",
+    "remediation": "不要直接把 next 交给 HttpResponseRedirect。使用 django.utils.http.is_safe_url（Django 1.8+）或自行校验：只允许相对路径且解析后的主机与当前 Host 一致、不开放协议相对以 // 开头的 URL：\n\nfrom django.utils.http import url_has_allowed_host_and_scheme\nif not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):\n    next_url = '/'\nreturn HttpResponseRedirect(next_url)\n\n同时把这个校验加到 login（session['login_redirect_url']）分支，并在写入 session 时就校验而不是出站时。",
+    "severity": "medium",
+    "sink": "app/account/views.py:58-60 logout：previous_url = request.GET.get('next') 直接传入 HttpResponseRedirect(previous_url or '/')，无任何同源校验",
+    "source": "GET 查询参数 next（app/account/views.py:58），以及 login 的 GET 参数 next 存入 session（app/account/views.py:44）",
+    "summary": "app/account/views.py 的 logout 视图将 request.GET['next'] 原样传入 HttpResponseRedirect(previous_url or '/')，既没有白名单也没有同源校验，也没有 @login_required，因此任何匿名用户都能构造站内可信链接把受害者重定向到任意外域。同一文件 login 视图也将 request.GET['next'] 无条件存入 session['login_redirect_url'] 并在登录成功后 HttpResponseDirect 跳转，属同一根因（未校验的 next 跳转）。",
+    "title": "未校验 next 参数导致开放重定向（/account/logout 已实测跳转至任意外域）",
+    "verification": {
+      "method": "http_probe（只读 GET）",
+      "observed": "http_probe GET /account/logout/?next=http://example.com/evil 返回 302，location: http://example.com/evil（无尾斜线变体 /account/logout?next=... 返回 301 并补上尾斜线后同样跳转）。响应体为空，未登录也可触发。",
+      "status": "verified"
+    },
+    "id": "F-003",
+    "dynamic_evidence": "",
+    "cvss_score": 5.3,
+    "review": {
+      "verdict": "confirmed",
+      "reason": "独立复核：app/account/views.py:55-60 logout 取 request.GET.get('next') 后直接 return HttpResponseRedirect(previous_url or '/')，无 is_safe_url/url_has_allowed_host_and_scheme 之类的同源校验，该视图亦无 @login_required（第 54 行注释掉了）。我自行 http_probe GET /account/logout/?next=http://example.com/evil 实测返回 302，Location 为 http://example.com/evil，外部 URL 被原样写入响应头，匿名可触发，与 verification 描述一致（verified 非虚构）。同类根因确在 login：第 44 行 request.session['login_redirect_url'] = request.GET.get('next') 未校验，第 38 行登录成功后直接跳转（但该分支需通过 test_cookie，可达性略弱于 logout，finding 已如实标注）。无更简单的非安全解释。severity=medium 合理，CVSS 中 C:L/I:L 略偏保守夸张但属可接受区间，不影响成立结论。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 55,
+          "end_line": 60,
+          "quote": "def logout(request):\n    #from django.contrib.auth import logout\n    from account import logout\n    previous_url = request.GET.get('next')\n    logout(request)\n    return HttpResponseRedirect(previous_url or '/')"
+        },
+        {
+          "path": "app/account/views.py",
+          "line": 44,
+          "end_line": 44,
+          "quote": "        request.session['login_redirect_url'] = request.GET.get('next')"
+        }
+      ]
+    }
+  }
+]

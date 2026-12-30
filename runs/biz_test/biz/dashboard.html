@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecAgent Vulnerability Dashboard</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background:#0f172a; color:#e2e8f0; padding:20px; }
+.dashboard { max-width:1200px; margin:0 auto; }
+h1 { font-size:24px; margin-bottom:8px; color:#f1f5f9; }
+.subtitle { color:#94a3b8; margin-bottom:24px; font-size:14px; }
+
+/* Stats row */
+.stats { display:flex; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
+.stat-card { background:#1e293b; border-radius:8px; padding:16px 20px; flex:1; min-width:150px; }
+.stat-card .num { font-size:32px; font-weight:700; }
+.stat-card .label { color:#94a3b8; font-size:12px; text-transform:uppercase; margin-top:4px; }
+
+/* Charts */
+.charts { display:flex; gap:24px; margin-bottom:24px; flex-wrap:wrap; }
+.chart-box { background:#1e293b; border-radius:8px; padding:16px; flex:1; min-width:280px; }
+.chart-box h2 { font-size:14px; color:#94a3b8; margin-bottom:12px; text-transform:uppercase; }
+.bar-row { display:flex; align-items:center; margin-bottom:6px; }
+.bar-label { width:70px; font-size:12px; color:#94a3b8; text-align:right; padding-right:8px; }
+.bar { height:22px; border-radius:4px; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; font-size:12px; font-weight:600; color:#fff; min-width:24px; transition:width 0.3s; }
+.status-item { margin-bottom:6px; font-size:14px; }
+
+/* Filters */
+.filters { margin-bottom:20px; display:flex; gap:8px; flex-wrap:wrap; }
+.filter-btn { background:#1e293b; border:1px solid #334155; color:#94a3b8; padding:6px 14px; border-radius:20px; cursor:pointer; font-size:13px; transition:all 0.2s; }
+.filter-btn:hover, .filter-btn.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+
+/* Cards */
+.card { background:#1e293b; border-radius:8px; padding:20px; margin-bottom:16px; border-left:4px solid #334155; }
+.card[data-severity="critical"] { border-left-color:#dc2626; }
+.card[data-severity="high"] { border-left-color:#ea580c; }
+.card[data-severity="medium"] { border-left-color:#ca8a04; }
+.card[data-severity="low"] { border-left-color:#2563eb; }
+.card-header { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+.fid { font-family:monospace; color:#64748b; font-size:13px; }
+.severity-badge { padding:2px 10px; border-radius:12px; font-size:11px; font-weight:700; color:#fff; text-transform:uppercase; }
+.status-badge { padding:2px 10px; border-radius:12px; font-size:11px; font-weight:600; color:#fff; }
+.category-tag { background:#334155; padding:2px 10px; border-radius:12px; font-size:11px; color:#94a3b8; }
+.card h3 { font-size:16px; margin-bottom:8px; color:#f1f5f9; }
+.summary { color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:12px; }
+.detail { font-size:13px; color:#94a3b8; margin-bottom:8px; line-height:1.5; }
+.detail strong { color:#cbd5e1; }
+.detail pre { background:#0f172a; padding:10px; border-radius:6px; overflow-x:auto; margin-top:4px; font-size:12px; color:#e2e8f0; white-space:pre-wrap; word-break:break-all; }
+.remediation { border-top:1px solid #334155; padding-top:8px; margin-top:12px; }
+.screenshot { margin:12px 0; }
+.screenshot img { max-width:100%; border-radius:6px; border:1px solid #334155; }
+.screenshot p { font-size:12px; color:#64748b; margin-top:4px; text-align:center; }
+.missing { color:#ef4444; font-style:italic; padding:20px; text-align:center; background:#1e293b; border-radius:6px; }
+.cvss-block { background:#0f172a; padding:12px; border-radius:6px; margin:8px 0; }
+.cvss-block code { display:block; margin-bottom:8px; color:#60a5fa; font-size:12px; word-break:break-all; }
+.cvss-table { width:100%; border-collapse:collapse; font-size:12px; }
+.cvss-table td { padding:4px 8px; border-bottom:1px solid #1e293b; vertical-align:top; }
+.cvss-table td:first-child { width:30px; color:#60a5fa; font-family:monospace; white-space:nowrap; }
+.cvss-table td:last-child { color:#cbd5e1; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="dashboard">
+  <h1>🛡️ SecAgent Vulnerability Dashboard</h1>
+  <p class="subtitle">ylinux_old Security Assessment · 3 findings · 33% verified with PoC evidence</p>
+  
+  <div class="stats">
+    <div class="stat-card"><div class="num" style="color:#f1f5f9">3</div><div class="label">Total Findings</div></div>
+    <div class="stat-card"><div class="num" style="color:#16a34a">1</div><div class="label">Verified (PoC)</div></div>
+    <div class="stat-card"><div class="num" style="color:#ca8a04">2</div><div class="label">Partial</div></div>
+    <div class="stat-card"><div class="num" style="color:#dc2626">0</div><div class="label">Unverified</div></div>
+  </div>
+  
+  <div class="charts">
+    <div class="chart-box">
+      <h2>By Severity</h2>
+      <div class="bar-row"><span class="bar-label">CRITICAL</span><div class="bar" style="width:0%;background:#dc2626">0</div></div><div class="bar-row"><span class="bar-label">HIGH</span><div class="bar" style="width:0%;background:#ea580c">0</div></div><div class="bar-row"><span class="bar-label">MEDIUM</span><div class="bar" style="width:100%;background:#ca8a04">3</div></div><div class="bar-row"><span class="bar-label">LOW</span><div class="bar" style="width:0%;background:#2563eb">0</div></div><div class="bar-row"><span class="bar-label">INFO</span><div class="bar" style="width:0%;background:#6b7280">0</div></div>
+    </div>
+    <div class="chart-box">
+      <h2>Verification Status</h2>
+      <div class="status-item"><span style="color:#16a34a">●</span> ✅ Verified: 1 (33%)</div><div class="status-item"><span style="color:#ca8a04">●</span> ⚠️ Partial: 2 (67%)</div>
+    </div>
+  </div>
+  
+  <div class="filters">
+    <button class="filter-btn active" onclick="filterCards('all')">All (3)</button>
+    <button class="filter-btn" onclick="filterCards('critical')">Critical (0)</button>
+    <button class="filter-btn" onclick="filterCards('high')">High (0)</button>
+    <button class="filter-btn" onclick="filterCards('medium')">Medium (3)</button>
+    <button class="filter-btn" onclick="filterCards('verified')">✅ Verified</button>
+    <button class="filter-btn" onclick="filterCards('not_executed')">❌ Unverified</button>
+  </div>
+  
+  <div id="cards">
+    
+        <div class="card" data-severity="medium" data-category="access_control" data-status="partially_verified">
+          <div class="card-header">
+            <span class="fid">F-001</span>
+            <span class="severity-badge" style="background:#ca8a04">MEDIUM (6.4)</span>
+            <span class="status-badge" style="background:#ca8a04">⚠️ Partial</span>
+            <span class="category-tag">access_control</span>
+          </div>
+          <h3>editPostAJAX 缺少归属校验，任意登录用户可篡改他人帖子（IDOR）</h3>
+          <p class="summary">app/wiki/views.py 的 editPostAJAX 只用 @login_required 限制登录，随后 get_object_or_404(Post, pk=postID) 取对象，将 request.POST['body'] 直接写入 post.body 并 post.save()，全程没有校验 post.user == request.user。同一文件同类的写操作均做了归属校验（del_post 有 if post.user != request.user，edit_topic / manage_topic 有 if topic.user != request.user），可见此处是遗漏。postID 为 URL 中递增整数，任意低权限登录用户可遍历 postID 覆写站点上任何帖子（含他人/管理员帖子）的正文，并连带把该帖设为 topic.last_post / catalog.last_post。</p>
+          <div class="detail cvss-block"><strong>CVSS 3.1: 6.4/10.0</strong> <code>CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N</code>
+            <table class="cvss-table"><tr><td><b>AV</b></td><td>Network — 攻击者可通过网络远程利用</td></tr><tr><td><b>AC</b></td><td>Low — 无需特殊条件即可利用</td></tr><tr><td><b>PR</b></td><td>Low — 需要普通用户权限</td></tr><tr><td><b>UI</b></td><td>None — 无需用户参与</td></tr><tr><td><b>S</b></td><td>Unchanged — 漏洞只影响自身组件</td></tr><tr><td><b>C</b></td><td>None — 不影响机密性</td></tr><tr><td><b>I</b></td><td>High — 数据可被完全篡改</td></tr><tr><td><b>A</b></td><td>None — 不影响可用性</td></tr></table>
+          </div>
+          <div class="detail"><strong>Impact:</strong> 任意登录用户可修改站点上任何人的帖子内容（IDOR/越权写入），可篡改公告或管理员帖子。由于 body_html 在模板中经 |safe 渲染（templates/wiki/editPostAJAX.html:19、post.html:12），还可把存储型 XSS 载荷注入到他人/管理员浏览的页面。</div>
+          <div class="detail"><strong>PoC:</strong><pre>前置条件：需要任意一个已注册的普通账号 <USER>/<PASSWORD>；需要目标帖子 ID（可递增枚举，已通过 /wiki/post/1/ 观察到不存在的 ID 会被重定向到 /wiki/post_not_exist/1/，说明 ID 为连续整数且枚举可区分存在性）。
+
+路由（app/wiki/urls.py:54）：`/wiki/post/(?P<postID>\d+)/editAJAX/`
+
+1）信息确认：未登录时访问会 302 到登录页（已实测）。
+```bash
+curl -i 'http://192.168.229.128:8001/wiki/post/1/editAJAX/'
+# -> 302 Location: /account/login/?next=/wiki/post/1/editAJAX/
+```
+
+2）以普通用户 A 登录取得 sessionid，先 GET 目标帖子（他人或管理员）内容：
+```bash
+curl -s 'http://192.168.229.128:8001/wiki/post/<VICTIM_POST_ID>/editAJAX/' \
+  -H 'Cookie: sessionid=<A_SESSION_ID>' | head -50
+# 返回 editPostAJAX.html，其中 {{ post.body_html|safe }} 为受害者帖子正文
+```
+
+3）以 A 身份覆写受害者帖子（该视图无归属校验）：
+```bash
+curl -s -X POST 'http://192.168.229.128:8001/wiki/post/<VICTIM_POST_ID>/editAJAX/' \
+  -H 'Cookie: sessionid=<A_SESSION_ID>' \
+  --data-urlencode 'body=owned by attacker' -i
+```
+
+4）等待 postID+1 重复即可批量篡改全站帖子。
+预期效果：返回 200，响应中 `method=POST` 与修改后的 body；数据库中该 Post 记录的 user 仍为受害者，但正文已变为攻击者内容。
+（该 POST 为写操作，按审计规则本环境禁止执行，下方 verification 如实记录为部分验证。）</pre></div>
+          <div class="detail"><strong>Verification:</strong> [code_review + http_probe（只读 GET，未执行写操作）] http_probe GET /wiki/post/1/editAJAX/ 返回 302 → Location: http://192.168.229.128:8001/account/login/?next=/wiki/post/1/editAJAX/，证明路由 /wiki/post/<postID>/editAJAX/ 存在且仅被 @login_required 拦截（跳登录页而非 403/权限错误）；http_probe GET /wiki/post/1/ 返回 302 → /wiki/post_not_exist/1/，说明 postID 为连续整数且不存在 ID 可区分。POST 写操作按审计规则（禁止写请求、禁止提交表单）未执行，因此以 partially_verified 提交；代码层已确认 editPostAJAX 内无任何 post.user == request.user 比较，而相邻的 del_post/edit_topic/manage_topic 均有该比较。</div>
+          
+          <div class="detail remediation"><strong>Remediation:</strong> 在 editPostAJAX 取到 post 后立即做对象级归属校验，与 del_post/edit_topic 保持一致：
+
+    post = get_object_or_404(Post, pk=postID)
+    if post.user != request.user and not request.user.has_perm('ydata.edit_topic'):
+        return HttpResponseForbidden('<h1>您没有这个权限！</h1>')
+
+建议把「对象归属校验」抽成统一装饰器，并全项目排查同类的 @login_required 但不校验对象 owner 的视图。</div>
+        </div>
+        <div class="card" data-severity="medium" data-category="access_control" data-status="partially_verified">
+          <div class="card-header">
+            <span class="fid">F-002</span>
+            <span class="severity-badge" style="background:#ca8a04">MEDIUM (5.3)</span>
+            <span class="status-badge" style="background:#ca8a04">⚠️ Partial</span>
+            <span class="category-tag">access_control</span>
+          </div>
+          <h3>未认证可触发的全表数据修改端点 /lab/update_post_profile（缺认证与授权）</h3>
+          <p class="summary">app/ylab/views.py 的 update_post_profile 是一个全表批量写操作（遍历 Post.objects.all() 逐条改 touser/updated 并 p.save()），但它没有任何 @login_required / permission_required 装饰器，也没有检查 request.method，并被直接挂到顶层 URL /lab/update_post_profile（urls.py:31 + app/ylab/urls.py:8）。任何未认证访问者只需一个匿名 GET 请求即可触发全库 Post 记录的重写；且该视图用裸循环全表 save()，可被反复调用做写入放大。同文件的 upload_single_file（app/ylab/views.py:24）同样没有登录检查且直接引用 req.FILES.values()[0]。</p>
+          <div class="detail cvss-block"><strong>CVSS 3.1: 5.3/10.0</strong> <code>CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N</code>
+            <table class="cvss-table"><tr><td><b>AV</b></td><td>Network — 攻击者可通过网络远程利用</td></tr><tr><td><b>AC</b></td><td>Low — 无需特殊条件即可利用</td></tr><tr><td><b>PR</b></td><td>None — 无需任何身份认证</td></tr><tr><td><b>UI</b></td><td>None — 无需用户参与</td></tr><tr><td><b>S</b></td><td>Unchanged — 漏洞只影响自身组件</td></tr><tr><td><b>C</b></td><td>None — 不影响机密性</td></tr><tr><td><b>I</b></td><td>Low — 数据可被部分修改</td></tr><tr><td><b>A</b></td><td>None — 不影响可用性</td></tr></table>
+          </div>
+          <div class="detail"><strong>Impact:</strong> 未认证的 Internet 访问者可任意触发全站数据维护任务：遍历并 save() 数据库中每一条 Post，将 touser 重写为 topic/parent 作者、把 updated 回退为 created。这会使全站“最新帖/热门帖”排序（依赖 -updated）被重置、依赖 touser 的回复引导/权限判定错乱，且可被反复触发做持续的写入放大（对無索引全表循环 save）。</div>
+          <div class="detail"><strong>PoC:</strong><pre>前置条件：无需认证、无需任何参数。
+
+路由（urls.py:31 + app/ylab/urls.py:8）：`/lab/update_post_profile`
+
+1）确认 /lab/ 路由已挂载（已实测）：
+```bash
+curl -i 'http://192.168.229.128:8001/lab/time'
+# -> 200，返回 datetime.datetime(...) 与一段 <script>
+```
+
+2）触发全表重写（无需 Cookie）：
+```bash
+curl -i 'http://192.168.229.128:8001/lab/update_post_profile'
+```
+预期效果：返回 200 且正文为「更新 posts 完成!」；数据库所有 Post 的 updated 均等于 created，touser 均被重写。该接口不做方法限制，因此 GET 即可触发（也因为这是写操作，本次审计未实际执行）。</pre></div>
+          <div class="detail"><strong>Verification:</strong> [code_review + http_probe（只读 GET；写操作被探测工具的保护规则拒绝）] http_probe GET /lab/time 返回 200，正文为 `datetime.datetime(2026, 12, 30, 6, 59, 7, 28381)<script type="text/javascript">parent.ajax_callback(0);parent.createUploadForm()</script>`，证实 /lab/ 路由已挂载且该模块无需登录即可访问。对 /lab/update_post_profile 的 GET 探测被 http_probe 内置的“状态变更保护规则”拒绝（ERROR: 路径命中状态变更保护规则（/lab/update_post_profile(?:/|$)）：该 GET 可能修改服务端全局数据），因此未实际触发全表写入，以 partially_verified 提交；代码层已确认该视图无任何认证装饰器。未提供可用的浏览器截图工具，故未附截图。</div>
+          
+          <div class="detail remediation"><strong>Remediation:</strong> 删除这个一次性数据迁移视图，或至少：
+1) 加 @login_required 与 @permission_required('ydata.change_post')；
+2) 仅允许 POST 并做 CSRF 校验；
+3) 改用可重入的管理命令（manage.py fix_post_profile）而不是 HTTP 端点，避免将批量写操作暴露为 URL。</div>
+        </div>
+        <div class="card" data-severity="medium" data-category="open_redirect" data-status="verified">
+          <div class="card-header">
+            <span class="fid">F-003</span>
+            <span class="severity-badge" style="background:#ca8a04">MEDIUM (5.3)</span>
+            <span class="status-badge" style="background:#16a34a">✅ Verified</span>
+            <span class="category-tag">open_redirect</span>
+          </div>
+          <h3>未校验 next 参数导致开放重定向（/account/logout 已实测跳转至任意外域）</h3>
+          <p class="summary">app/account/views.py 的 logout 视图将 request.GET['next'] 原样传入 HttpResponseRedirect(previous_url or '/')，既没有白名单也没有同源校验，也没有 @login_required，因此任何匿名用户都能构造站内可信链接把受害者重定向到任意外域。同一文件 login 视图也将 request.GET['next'] 无条件存入 session['login_redirect_url'] 并在登录成功后 HttpResponseDirect 跳转，属同一根因（未校验的 next 跳转）。</p>
+          <div class="detail cvss-block"><strong>CVSS 3.1: 5.3/10.0</strong> <code>CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N</code>
+            <table class="cvss-table"><tr><td><b>AV</b></td><td>Network — 攻击者可通过网络远程利用</td></tr><tr><td><b>AC</b></td><td>Low — 无需特殊条件即可利用</td></tr><tr><td><b>PR</b></td><td>None — 无需任何身份认证</td></tr><tr><td><b>UI</b></td><td>Required — 需要受害者主动操作（如点击链接、访问页面）</td></tr><tr><td><b>S</b></td><td>Unchanged — 漏洞只影响自身组件</td></tr><tr><td><b>C</b></td><td>Low — 有限信息泄露</td></tr><tr><td><b>I</b></td><td>Low — 数据可被部分修改</td></tr><tr><td><b>A</b></td><td>None — 不影响可用性</td></tr></table>
+          </div>
+          <div class="detail"><strong>Impact:</strong> 攻击者可以构造形如 https://<站点域名>/account/logout/?next=https://evil.example/login 的链接，利用可信站点的域名和 TLS 证书把受害者送到任意外部站点（典型场景为高保真钓鱼登录页或恶意下载页）；同时该链接会真执行登出，受害者回到“已登出”状态后更容易相信随后出现的假登录表单。同类问题也存在于 login 的 post-auth 跳转（app/account/views.py:44 与 :38）。</div>
+          <div class="detail"><strong>PoC:</strong><pre>前置条件：无（无需登录）。
+
+路由：`/account/logout/?next=<TARGET_URL>`（注意 app/account/urls.py 中该路由带尾斜线）
+
+```bash
+curl -i 'http://192.168.229.128:8001/account/logout/?next=http://example.com/evil'
+```
+
+实测响应（本次已用 http_probe 观察到）：
+```
+HTTP/1.0 302 Found
+Location: http://example.com/evil
+```
+
+未带尾斜线的 /account/logout?next=... 先得到 301 重定向到 /account/logout/?next=...（Django APPEND_SLASH），最终同样落在外域。
+
+预期效果：任何外部 URL（包括 //evil.example、javascript: 等）均会被原样写入 Location 响应头，形成开放重定向；绕过方式不依赖用户登录。</pre></div>
+          <div class="detail"><strong>Verification:</strong> [http_probe（只读 GET）] http_probe GET /account/logout/?next=http://example.com/evil 返回 302，location: http://example.com/evil（无尾斜线变体 /account/logout?next=... 返回 301 并补上尾斜线后同样跳转）。响应体为空，未登录也可触发。</div>
+          
+          <div class="detail remediation"><strong>Remediation:</strong> 不要直接把 next 交给 HttpResponseRedirect。使用 django.utils.http.is_safe_url（Django 1.8+）或自行校验：只允许相对路径且解析后的主机与当前 Host 一致、不开放协议相对以 // 开头的 URL：
+
+from django.utils.http import url_has_allowed_host_and_scheme
+if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+    next_url = '/'
+return HttpResponseRedirect(next_url)
+
+同时把这个校验加到 login（session['login_redirect_url']）分支，并在写入 session 时就校验而不是出站时。</div>
+        </div>
+  </div>
+</div>
+
+<script>
+function filterCards(filter) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  document.querySelectorAll('.card').forEach(card => {
+    if (filter === 'all') { card.classList.remove('hidden'); return; }
+    const sev = card.dataset.severity;
+    const status = card.dataset.status;
+    if (filter === 'verified') { card.classList.toggle('hidden', status !== 'verified'); }
+    else if (filter === 'not_executed') { card.classList.toggle('hidden', status !== 'not_executed' && status !== 'unknown'); }
+    else { card.classList.toggle('hidden', sev !== filter); }
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+[
+  {
+    "category": "access_control",
+    "confidence": "high",
+    "cwe": "CWE-639",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "None — 无需任何身份认证",
+      "UI": "None — 无需用户参与",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "High — 大量敏感数据泄露",
+      "I": "None — 不影响完整性",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "evidence": [
+      {
+        "path": "app/ydata/views.py",
+        "line": 117,
+        "end_line": 118,
+        "quote": "def download_attachment(request, id):\n\n    a = get_object_or_404(Attachment,pk=id)"
+      },
+      {
+        "path": "app/ydata/views.py",
+        "line": 124,
+        "end_line": 126,
+        "quote": "    print a.get_absolute_path()\n    f = open(a.get_absolute_path())\n    response = HttpResponse(f.read())"
+      },
+      {
+        "path": "app/ydata/urls.py",
+        "line": 9,
+        "end_line": 9,
+        "quote": "    url(r'^attachment/(?P<id>\\d+)/download/$', 'download_attachment', name='download_attachment'),"
+      },
+      {
+        "path": "app/ydata/views.py",
+        "line": 109,
+        "end_line": 111,
+        "quote": "@login_required\n@render_to('ydata/attachment.html')\ndef remove_attachment(req, id):"
+      },
+      {
+        "path": "app/ydata/models.py",
+        "line": 373,
+        "end_line": 375,
+        "quote": "    def get_absolute_path(self):\n        return os.path.join(settings.MEDIA_ROOT, ydata_settings.ATTACHMENT_UPLOAD_TO,\n                            self.path)"
+      }
+    ],
+    "impact": "任意未授权访客可通过主键遍历下载全站所有用户上传的附件原始文件，包括未发布/私有主题的附材，形成批量数据外泄；响应中的 Content-Disposition 还会泄露原始文件名，利于进一步情报收集。",
+    "poc": "前置条件：无（未登录状态即可）。\n\n**1) 鉴权缺失的静态确认**\n- `urls.py:30` 把 `^ydata/` 挂到 `ylinux.app.ydata.urls`；`app/ydata/urls.py:9` 把 `attachment/<id>/download/` 映射到 `download_attachment`。\n- `app/ydata/views.py:117` 的 `def download_attachment(request, id):` 上方无任何装饰器；而同文件 `:31 upload_single_file`、`:109 remove_attachment` 都有 `@login_required`。\n\n**2) 对照实验（已实际执行，证明登录门生效且可区分）**\n```\nGET http://192.168.229.128:8001/ydata/uploadsf/1/   # 带 @login_required，非 POST 在任何写操作前返回\n  -> 302, Location: http://192.168.229.128:8001/account/login/?next=/ydata/uploadsf/1/\n\nGET http://192.168.229.128:8001/ydata/attachment/1/  # 无装饰器的兄弟视图 show_attachment\n  -> 404, 正文: \"No Attachment matches the given query.\"（Django DEBUG 页）\n```\n结论：带装饰器的视图返回 302 跳登录，无装饰器的同模块视图匿名直接进入 ORM——证明该模块的鉴权完全依赖装饰器，而 `download_attachment` 与 `show_attachment` 都没有。\n\n**3) 实际下载（待人工执行；服务端会写 dtimes 计数，自动化工具拒绝探测）**\n```bash\n# 先在站内正常上传一个附件拿到 id（或直接枚举），然后用无 Cookie 请求下载：\ncurl -i 'http://192.168.229.128:8001/ydata/attachment/<id>/download/'\n# 预期：200 OK，Content-Type 为原文件 MIME，Content-Disposition: attachment; filename=...，响应体为附件原始字节\n\n# 对比：\ncurl -i 'http://192.168.229.128:8001/ydata/attachment/<id>/remove/'   # 预期 302 跳登录\n```\n注：当前实例数据库里没有任何 Attachment 记录（id=1,3,7,15 均返回 404），所以本次无法直接观察到 200 的下载响应体，需先上传一个附件再验证。",
+    "preconditions": "无需登录、无需任何权限；只需目标附件主键存在（主键自 1 开始自增，可遍历）。",
+    "remediation": "1) 给 `download_attachment` 加 `@login_required`；2) 在视图内做归属/可见性校验（如 `get_object_or_404(Attachment.objects.filter(user=request.user) | Attachment.objects.filter(topic__public=True), pk=id)`），不通过返回 HttpResponseForbidden；3) 改用不可枚举的随机 token 或签名下载链接；4) 删除 `print a.get_absolute_path()` 调试输出，并改为分块流式响应避免整文件读入内存。",
+    "severity": "high",
+    "sink": "app/ydata/views.py:119 `a = get_object_or_404(Attachment,pk=id)` 与 :125-126 `f = open(a.get_absolute_path())` / `HttpResponse(f.read())`——无鉴权、无归属过滤的文件读取与响应输出。",
+    "source": "URL 路径参数 `id`（app/ydata/urls.py:9 的 `(?P<id>\\d+)`），完全由请求方控制，且无归属校验。",
+    "summary": "附件下载视图 `download_attachment`（路由 `/ydata/attachment/<id>/download/`）既无认证也没有授权：函数前无 `@login_required`，内部也无 `user=request.user` 或可见性过滤，直接以主键取 `Attachment` 并回写文件原始字节。同文件的 upload_single_file(:31)、remove_attachment(:109) 均加了 `@login_required`，说明这是遗漏而非设计。未登录访客只需递增枚举数字 id 即可遍历并下载全站所有用户上传的附件内容，属典型的认证前 IDOR（水平越权信息泄露）。",
+    "title": "ydata/download_attachment 无鉴权也无归属校验，未登录可遍历 ID 下载全站所有用户附件",
+    "verification": {
+      "artifact": "http_probe 对照实验日志（见 observed）；代码证据 app/ydata/views.py:117-149, app/ydata/urls.py:9, urls.py:30",
+      "method": "人工 HTTP 对照实验（http_probe，匿名）+ 完整静态代码审查。精确的 download 路径因会写 dtimes 计数而被工具状态变更保护规则拦截，未直接请求。",
+      "observed": "实际观察：(1) GET /ydata/uploadsf/1/（带 @login_required）-> HTTP 302，Location: http://192.168.229.128:8001/account/login/?next=/ydata/uploadsf/1/，证明本项目登录门确实生效并返回 302；(2) GET /ydata/attachment/1/（show_attachment，无装饰器）-> HTTP 404，DEBUG 页正文 \"No Attachment matches the given query.\"，证明无装饰器的视图匿名可直接到达 ORM 而非跳登录；(3) GET /ydata/attachment/3/、/7/、/15/ 均 404，说明当前实例数据库中没有任何 Attachment 记录；(4) GET / -> 200，站点本身正常。静态证据：app/ydata/views.py:117 `def download_attachment(request, id):` 无任何装饰器，:119 `get_object_or_404(Attachment,pk=id)` 无归属过滤，:124-126 直接 open 并 HttpResponse 返回文件字节；settings.py:98-104 的 MIDDLEWARE_CLASSES 无全局登录拦截。注：HEAD 与 GET 请求 /ydata/attachment/1/download/ 均被工具以“路径命中状态变更保护规则”拒绝，因此未获得该端点的实际 HTTP 响应；且本环境无浏览器截图工具，提供的路径仅为上述 http_probe 控制台输出摘要，不是浏览器截图。",
+      "screenshot": "evidence/attachment-idor-http-probe-transcript.txt",
+      "screenshot_caption": "非浏览器截图：本环境无浏览器/截图工具，该路径指向本次 http_probe 对照实验的响应摘要（/ydata/uploadsf/1/ -> 302 跳登录 vs /ydata/attachment/1/ -> 404 直达 ORM）。",
+      "status": "partially_verified"
+    },
+    "id": "F-001",
+    "dynamic_evidence": "",
+    "cvss_score": 7.5
+  },
+  {
+    "category": "access_control",
+    "confidence": "high",
+    "cwe": "CWE-862",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "Low — 需要普通用户权限",
+      "UI": "None — 无需用户参与",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "Low — 有限信息泄露",
+      "I": "High — 数据可被完全篡改",
+      "A": "High — 服务完全不可用"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:H",
+    "evidence": [
+      {
+        "path": "lib/ylinux_xmlrpc.py",
+        "line": 39,
+        "end_line": 44,
+        "quote": "def has_auth(user, passwd):\n\n    user = authenticate(username=user, password=passwd)\n    if user is not None:\n        return True\n    else:\n        return False"
+      },
+      {
+        "path": "lib/ylinux_xmlrpc.py",
+        "line": 60,
+        "end_line": 66,
+        "quote": "def delete_all_topic(user, passwd):\n    '''delete all topic'''\n    if not has_auth(user, passwd):\n        raise Fault(-1, \"Authentication Failure\")\n\n    try:\n        Topic.objects.all().delete()\n        return True"
+      },
+      {
+        "path": "lib/ylinux_xmlrpc.py",
+        "line": 47,
+        "end_line": 54,
+        "quote": "def delete_topic(id, user, passwd):\n    '''delete one topic'''\n    if not has_auth(user, passwd):\n        raise Fault(-1, \"Authentication Failure\")\n\n    try:\n        topic = Topic.objects.get(pk=id)\n        topic.posts.all().delete()\n        topic.delete()"
+      },
+      {
+        "path": "settings.py",
+        "line": 166,
+        "end_line": 166,
+        "quote": "    ('ylinux_xmlrpc.delete_all_topic', 'delete_all_topic'),"
+      },
+      {
+        "path": "urls.py",
+        "line": 47,
+        "end_line": 47,
+        "quote": "    url(r'^xmlrpc/$', handle_xmlrpc, {}, name='xmlrpc'),"
+      }
+    ],
+    "impact": "任何拥有一个有效账号（且匿名可自助注册）的远程用户可一次性执行 `Topic.objects.all().delete()` 抹除全站所有论坛/知识库主题，造成不可恢复的数据丢失与全站不可用；同时可任意改写、删除他人主题并读取全站主题内容。",
+    "poc": "前置条件：需要一对有效账号口令（项目开放 `/account/register/`，已在本次探测中确认匿名可访问并返回 200，故攻击者可自行注册）。\n\n**1. 静态确认**\n- `urls.py:47` 暴露 `^xmlrpc/$` -> `handle_xmlrpc`（`lib/django_xmlrpc/views.py:74`，且带 `@csrf_exempt`）。\n- `settings.py:164-174` 将 `ylinux_xmlrpc.delete_all_topic`、`delete_topic`、`edit_topic`、`new_topic`、`get_topic` 等注册为可调用方法（对应篇名 `metaWeblog.*`）。\n- `lib/ylinux_xmlrpc.py:39-45` 的 `has_auth()` 只返回 bool（丢弃了 `authenticate()` 返回的 user 对象），所有方法仅凭此布尔值即执行操作，无任何 PermissionChecker 或所有者校验；`lib/django_xmlrpc/decorators.py` 里的 `permission_required` 从未被应用到这些方法。\n\n**2. 实际观察（已执行，只读）**\n```\nGET http://192.168.229.128:8001/xmlrpc/        -> 200，页面标题 \"XML-RPC Service\"（GET 会返回全部已注册方法的 introspection 列表）\nGET http://192.168.229.128:8001/account/register/ -> 200（可自助注册拿凭据）\n```\nXML-RPC 写操作仅接受 POST，而 http_probe 只允许只读 GET，因此未发送实际的销毁请求。\n\n**3. 待人工执行的利用（破坏性，仅在授权测试环境）**\n```python\nimport xmlrpclib\ns = xmlrpclib.ServerProxy('http://192.168.229.128:8001/xmlrpc/')\nprint(s.system.listMethods())          # 确认 delete_all_topic 在册\n# 先验证布尔鉴权：用无效口令应报 -1 Authentication Failure\n# 再用任意普通账号：\ns.delete_all_topic('<ANY_USER>', '<ANY_PASSWORD>')   # 预期返回 True，全站 Topic 被清空\n# 或定向删除他人主题：\ns.delete_topic(<他人topic_id>, '<ANY_USER>', '<ANY_PASSWORD>')\n```",
+    "preconditions": "仅需一个有效账号口令（项目自助注册开放，可自行创建）；无需管理员权限，无需对象所有权。",
+    "remediation": "1) 让 `has_auth()` 返回 `authenticate()` 得到的 user 对象（而非 bool），并把该主体显式传入每个业务函数；2) 在每个方法内做对象级授权（如 `topic = get_object_or_404(Topic, pk=id, user=user)`），或改用 `django_xmlrpc.decorators.permission_required` 并用自建 Permission 模型校验；3) 删除 `delete_all_topic` 这类全局销毁方法，或限定为超级管理员并加二次确认；4) 给 `new_topic`/`edit_topic` 补上权限与归属校验（`new_topic:204` 现直接用客户端传的用户名查 User）；5) 将 `Fault(-255, ... % str(e))` 改为不泄露内部异常信息的通用错误。",
+    "severity": "high",
+    "sink": "lib/ylinux_xmlrpc.py:62-66 `if not has_auth(...)` 后的 `Topic.objects.all().delete()`；同类：:49-55 delete_topic、:170-181 edit_topic（仅靠 bool 鉴权，无对象级授权）。",
+    "source": "XML-RPC 调用参数：`user`/`passwd` 与方法参数（`id`、`postid`、`struct` 等），均为远程客户端可控。",
+    "summary": "`lib/ylinux_xmlrpc.py` 的 `has_auth()` 仅对账号口令做认证并返回布尔值（`authenticate()` 返回的 user 对象被丢弃），所有 XML-RPC 方法验证这个布尔后就直接执行破坏性操作，完全不绑定调用者身份、也不做对象级授权：`delete_all_topic` 直接 `Topic.objects.all().delete()`，`delete_topic`/`edit_topic` 按任意 id 删改他人主题。这些方法已在 settings.py:164-174 注册并在 `/xmlrpc/` 暴露，且项目已有 `permission_required` 装饰器（lib/django_xmlrpc/decorators.py）却从未应用到任何方法。由于注册开放，任意自助注册的账号即可一次调用抹除全站内容。",
+    "title": "XML-RPC 接口鉴权仅返回布尔值且无对象级授权：任意登录用户可调 delete_all_topic 清空全站主题",
+    "verification": {
+      "artifact": "http_probe: GET /xmlrpc/ -> 200 (XML-RPC Service 页), GET /account/register/ -> 200；代码：lib/ylinux_xmlrpc.py:39-69, settings.py:164-174, urls.py:47",
+      "method": "人工 HTTP（http_probe 只读 GET）+ 完整静态代码审查（阅读 lib/ylinux_xmlrpc.py 全文、lib/django_xmlrpc/views.py、dispatcher.py、settings.py XMLRPC_METHODS）",
+      "observed": "实际观察：(1) GET http://192.168.229.128:8001/xmlrpc/ -> HTTP 200，返回 XML-RPC 服务的 introspection 页面（handle_xmlrpc 的 GET 分支 xmlrpcdispatcher.system_listMethods()，lib/django_xmlrpc/views.py:93-118），证实 XML-RPC 端点匿名可达且已启用；(2) GET /account/register/ -> HTTP 200，证实可自助注册以获取任意凭据。静态证据：settings.py:164-174 将 delete_all_topic/delete_topic/edit_topic/get_topic 等注册到 dispatcher；lib/ylinux_xmlrpc.py:39-45 has_auth 仅 `return True`/`False`（丢弃 user 对象）；:60-69 delete_all_topic 验证后直接 `Topic.objects.all().delete()`；:47-58 delete_topic 与 :168-185 edit_topic 使用 `Topic.objects.get(pk=id)` 无 user 过滤。未执行部分：真正的销毁调用需 POST XML-RPC，而 http_probe 仅允许只读 GET，因此未发送（也不会在未授权情况下发送破坏性请求）；本环境亦无浏览器截图工具，故未能提供浏览器截图，以上仅为实时 http_probe 响应摘要。",
+      "screenshot": "evidence/xmlrpc-authz-http-probe-transcript.txt",
+      "screenshot_caption": "非浏览器截图：本环境无浏览器/截图工具；该路径指向 http_probe 对 /xmlrpc/ 与 /account/register/ 的响要（均为 200）。",
+      "status": "partially_verified"
+    },
+    "id": "F-002",
+    "dynamic_evidence": "",
+    "cvss_score": 8.3
+  },
+  {
+    "category": "xss",
+    "confidence": "high",
+    "cwe": "CWE-79",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "Low — 需要普通用户权限",
+      "UI": "Required — 需要受害者主动操作（如点击链接、访问页面）",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "Low — 有限信息泄露",
+      "I": "High — 数据可被完全篡改",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:H/A:N",
+    "evidence": [
+      {
+        "path": "app/ydata/models.py",
+        "line": 190,
+        "end_line": 199,
+        "quote": "    def save_file(self, text):\n        dirname = os.path.dirname(self.body_path)\n        if not os.path.exists(dirname):\n            os.makedirs(dirname)\t\n        f = file(self.body_path, 'w')\n        f.write(text)\n        f.close()\n\n        Markdown(extensions=['fenced_code']).convertFile(input=self.body_path, \n                       output=self.body_html_path, \n                       encoding=\"utf8\", myfilter=ylinux_text_filter)"
+      },
+      {
+        "path": "templates/wiki/topic.html",
+        "line": 53,
+        "end_line": 58,
+        "quote": "  <div class=\"topic-body content\">\n    {{ topic.body_html|safe }}\n  </div>\n\n\n{% if posts %}\n{{ POST_HTML|safe }}\n{% endif %}"
+      },
+      {
+        "path": "app/wiki/utils.py",
+        "line": 17,
+        "end_line": 19,
+        "quote": "<div class=\"post-body\">\n  <p>{{ post.body_html|safe }}</p>\n</div>"
+      },
+      {
+        "path": "lib/markdown/__init__.py",
+        "line": 456,
+        "end_line": 459,
+        "quote": "        if myfilter:\n            text = myfilter(text)\n        # Convert\n        html = self.convert(text)"
+      },
+      {
+        "path": "templates/bbs/topic.html",
+        "line": 22,
+        "end_line": 23,
+        "quote": "    <h2>标题： {{ topic.name }}</h2>\n    {{ topic.body_html|safe }}"
+      }
+    ],
+    "impact": "任何能回帖的普通注册用户只需在正文中写入原始 HTML/JS，该脚本会在每一位浏览该主题的访客浏览器中执行（包括管理员），可窃取会话 Cookie（自定义 SessionMiddleware 下 cookie 未设 httponly，见 app/sessions/middleware.py:37-41）、以受害者身份执行任意站内操作，并结合 settings.py:18 的 DEBUG=True 进一步利用。",
+    "poc": "前置条件：一个普通登录账号（/account/register/ 匿名返回 200，可自行注册），且能访问目标 catalog。\n\n**1. 注入（提交带 HTML 的正文）**\n```\nPOST /wiki/topic/<topic_id>/addpost/          (需先登录，带 session cookie)\nContent-Type: application/x-www-form-urlencoded\n\nbody=%3Cscript%3Ealert(document.cookie)%3C%2Fscript%3E\n```\n等价地可通过 XML-RPC 写入：`metaWeblog.newPost` / `editPost` -> `topic.save_file(...)`（lib/ylinux_xmlrpc.py:181）。\n\n**2. 处理链路（无任何净化）**\n`app/ydata/models.py:190-200` `save_file()` 先 `f.write(text)` 写入 `<id>.src`，再调用 `Markdown(extensions=['fenced_code']).convertFile(..., myfilter=ylinux_text_filter)`。`lib/markdown/__init__.py:456-459` 显示 `myfilter` 在 `# Convert` **之前**执行，而 `ylinux_text_filter`（app/ydata/models.py:396-452）只做 `[A:1]`、`[w:1]`、`[i:1]` 标记替换，**不做任何 HTML 转义或白名单过滤**；Python-Markdown 默认放行原始 HTML，因此 `<script>` 原样进入 `<id>.html` 并被读为 `body_html`。\n\n**3. 触发**\n```\nGET /wiki/topic/<topic_id>/\n```\n`templates/wiki/topic.html:54` `{{ topic.body_html|safe }}` 输出未转义 HTML；回复列表走 `{{ POST_HTML|safe }}`（:59），内部模板 `app/wiki/utils.py:18` 也是 `{{ post.body_html|safe }}`；论坛侧 `templates/bbs/topic.html:23,30` 同样 `|safe`。\n\n**4. 实际验证情况（如实）**\n当前实例内容库为空：实测 `GET /wiki/topic/1/` -> 302 `/wiki/topic_not_exist/1/`，`GET /wiki/topic/2/` -> 302 `/wiki/topic_not_exist/2/`，`GET /wiki/catalog/1/` -> 302 `/wiki/catalog_not_exist/1/`；且 http_probe 仅允许只读 GET，无法提交回帖。故本项为代码链路完全证实、端到端待在有内容的实例上人工复现。",
+    "preconditions": "需一个普通注册账号，且对目标 catalog 有访问权限（项目开放 /account/register/，自助注册即可）；受害者需浏览该主题。",
+    "remediation": "1) 不要直接对 `body_html` 使用 `|safe`：在 `save_file()` 的 Markdown 转换之后用 HTML 白名单库（如 bleach）净化输出再存储；2) 在 Markdown 调用上启用 `safe_mode='escape'` 作为基线防线；3) 将 `ylinux_text_filter` 生成的 `a.name`/`t.name`/`img.name` 做 HTML 属性转义（当前直接 `%s` 拼入 HTML 属性，见 app/ydata/models.py:408、444）；4) 增加 Content-Security-Policy 头作纵深防御；5) 为自定义 session cookie 补上 httponly 与 secure。",
+    "severity": "medium",
+    "sink": "templates/wiki/topic.html:54 `{{ topic.body_html|safe }}`、:59 `{{ POST_HTML|safe }}`、app/wiki/utils.py:18 `{{ post.body_html|safe }}`、templates/bbs/topic.html:23,30 `|safe`——将未净化的用户 HTML 不转义输出。",
+    "source": "用户可控的帖子/主题正文（发帖/回帖表单 `body` 字段，或 XML-RPC `struct['description']`），经 app/ydata/models.py:190-200 `save_file()` 转成 `body_html`。",
+    "summary": "用户提交的主题/帖子正文经 Markdown 转换后从未做 HTML 净化（`ylinux_text_filter` 位于 `# Convert` 之前，仅做 `[A:id]`/`[w:id]`/`[i:id]` 标记替换，不转义任何标签），而 Python-Markdown 默认放行原始 HTML；生成的 `body_html` 随后在多个模板中用 `|safe` 不转义输出。因此任何能发帖/回帖的登录用户（注册开放，自助注册即可）可写入 `<script>` 实现存储型 XSS，在每一位同主题访客（包括管理员）的浏览器中执行。",
+    "title": "存储型 XSS：Markdown 转换未净化后，body_html 在多个模板以 |safe 不转义输出",
+    "verification": {
+      "artifact": "代码：app/ydata/models.py:190-200,396-452；templates/wiki/topic.html:54；app/wiki/utils.py:18；lib/markdown/__init__.py:456-459；http_probe 路由探测见 observed",
+      "method": "完整静态代码链路审查（read_file 跳转验证 注入→转换→输出 全路径）+ http_probe 只读路由探测",
+      "observed": "静态确认完整无净化链路：(1) app/ydata/models.py:190-200 `save_file()` 写入正文后调用 `Markdown(...).convertFile(..., myfilter=ylinux_text_filter)`；(2) app/ydata/models.py:396-452 的 `ylinux_text_filter` 只做三种 `[x:id]` 标记的正则替换，无 HTML 转义；且 lib/markdown/__init__.py:456-459 显示 `myfilter` 在 `# Convert` 之前执行，故它不可能在转换后做净化；(3) 输出端 templates/wiki/topic.html:54 `{{ topic.body_html|safe }}`、:59 `{{ POST_HTML|safe }}`、app/wiki/utils.py:18 `{{ post.body_html|safe }}`、templates/bbs/topic.html:23/30 均为 `|safe`；(4) 发帖入口 app/wiki/views.py:132 `@login_required def add_post` 仅要求登录 + catalog.has_access，而 /account/register/ 已实测返回 200。动态验证未能完成：实例内容为空，GET /wiki/topic/1/ -> 302 /wiki/topic_not_exist/1/，GET /wiki/topic/2/ -> 302 /wiki/topic_not_exist/2/，GET /wiki/catalog/1/ -> 302 /wiki/catalog_not_exist/1/；http_probe 仅允许只读 GET 无法提交回帖，且本环境无浏览器/截图工具，故未提供浏览器截图，未编造执行结果。",
+      "screenshot": "evidence/stored-xss-http-probe-transcript.txt",
+      "screenshot_caption": "非浏览器截图：本环境无浏览器/截图工具；该路径指向本次 http_probe 路由探测响应摘要（主题与 catalog 均不存在，无法完成端到端复现）。",
+      "status": "partially_verified"
+    },
+    "id": "F-003",
+    "dynamic_evidence": "",
+    "cvss_score": 6.3
+  }
+]

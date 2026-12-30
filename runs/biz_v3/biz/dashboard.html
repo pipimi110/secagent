@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecAgent Vulnerability Dashboard</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background:#0f172a; color:#e2e8f0; padding:20px; }
+.dashboard { max-width:1200px; margin:0 auto; }
+h1 { font-size:24px; margin-bottom:8px; color:#f1f5f9; }
+.subtitle { color:#94a3b8; margin-bottom:24px; font-size:14px; }
+
+/* Stats row */
+.stats { display:flex; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
+.stat-card { background:#1e293b; border-radius:8px; padding:16px 20px; flex:1; min-width:150px; }
+.stat-card .num { font-size:32px; font-weight:700; }
+.stat-card .label { color:#94a3b8; font-size:12px; text-transform:uppercase; margin-top:4px; }
+
+/* Charts */
+.charts { display:flex; gap:24px; margin-bottom:24px; flex-wrap:wrap; }
+.chart-box { background:#1e293b; border-radius:8px; padding:16px; flex:1; min-width:280px; }
+.chart-box h2 { font-size:14px; color:#94a3b8; margin-bottom:12px; text-transform:uppercase; }
+.bar-row { display:flex; align-items:center; margin-bottom:6px; }
+.bar-label { width:70px; font-size:12px; color:#94a3b8; text-align:right; padding-right:8px; }
+.bar { height:22px; border-radius:4px; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; font-size:12px; font-weight:600; color:#fff; min-width:24px; transition:width 0.3s; }
+.status-item { margin-bottom:6px; font-size:14px; }
+
+/* Filters */
+.filters { margin-bottom:20px; display:flex; gap:8px; flex-wrap:wrap; }
+.filter-btn { background:#1e293b; border:1px solid #334155; color:#94a3b8; padding:6px 14px; border-radius:20px; cursor:pointer; font-size:13px; transition:all 0.2s; }
+.filter-btn:hover, .filter-btn.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+
+/* Cards */
+.card { background:#1e293b; border-radius:8px; padding:20px; margin-bottom:16px; border-left:4px solid #334155; }
+.card[data-severity="critical"] { border-left-color:#dc2626; }
+.card[data-severity="high"] { border-left-color:#ea580c; }
+.card[data-severity="medium"] { border-left-color:#ca8a04; }
+.card[data-severity="low"] { border-left-color:#2563eb; }
+.card-header { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+.fid { font-family:monospace; color:#64748b; font-size:13px; }
+.severity-badge { padding:2px 10px; border-radius:12px; font-size:11px; font-weight:700; color:#fff; text-transform:uppercase; }
+.status-badge { padding:2px 10px; border-radius:12px; font-size:11px; font-weight:600; color:#fff; }
+.category-tag { background:#334155; padding:2px 10px; border-radius:12px; font-size:11px; color:#94a3b8; }
+.card h3 { font-size:16px; margin-bottom:8px; color:#f1f5f9; }
+.summary { color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:12px; }
+.detail { font-size:13px; color:#94a3b8; margin-bottom:8px; line-height:1.5; }
+.detail strong { color:#cbd5e1; }
+.detail pre { background:#0f172a; padding:10px; border-radius:6px; overflow-x:auto; margin-top:4px; font-size:12px; color:#e2e8f0; white-space:pre-wrap; word-break:break-all; }
+.remediation { border-top:1px solid #334155; padding-top:8px; margin-top:12px; }
+.screenshot { margin:12px 0; }
+.screenshot img { max-width:100%; border-radius:6px; border:1px solid #334155; }
+.screenshot p { font-size:12px; color:#64748b; margin-top:4px; text-align:center; }
+.missing { color:#ef4444; font-style:italic; padding:20px; text-align:center; background:#1e293b; border-radius:6px; }
+.cvss-block { background:#0f172a; padding:12px; border-radius:6px; margin:8px 0; }
+.cvss-block code { display:block; margin-bottom:8px; color:#60a5fa; font-size:12px; word-break:break-all; }
+.cvss-table { width:100%; border-collapse:collapse; font-size:12px; }
+.cvss-table td { padding:4px 8px; border-bottom:1px solid #1e293b; vertical-align:top; }
+.cvss-table td:first-child { width:30px; color:#60a5fa; font-family:monospace; white-space:nowrap; }
+.cvss-table td:last-child { color:#cbd5e1; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="dashboard">
+  <h1>🛡️ SecAgent Vulnerability Dashboard</h1>
+  <p class="subtitle">ylinux_old Security Assessment · 3 findings · 0% verified with PoC evidence</p>
+  
+  <div class="stats">
+    <div class="stat-card"><div class="num" style="color:#f1f5f9">3</div><div class="label">Total Findings</div></div>
+    <div class="stat-card"><div class="num" style="color:#16a34a">0</div><div class="label">Verified (PoC)</div></div>
+    <div class="stat-card"><div class="num" style="color:#ca8a04">3</div><div class="label">Partial</div></div>
+    <div class="stat-card"><div class="num" style="color:#dc2626">0</div><div class="label">Unverified</div></div>
+  </div>
+  
+  <div class="charts">
+    <div class="chart-box">
+      <h2>By Severity</h2>
+      <div class="bar-row"><span class="bar-label">CRITICAL</span><div class="bar" style="width:0%;background:#dc2626">0</div></div><div class="bar-row"><span class="bar-label">HIGH</span><div class="bar" style="width:100%;background:#ea580c">2</div></div><div class="bar-row"><span class="bar-label">MEDIUM</span><div class="bar" style="width:50%;background:#ca8a04">1</div></div><div class="bar-row"><span class="bar-label">LOW</span><div class="bar" style="width:0%;background:#2563eb">0</div></div><div class="bar-row"><span class="bar-label">INFO</span><div class="bar" style="width:0%;background:#6b7280">0</div></div>
+    </div>
+    <div class="chart-box">
+      <h2>Verification Status</h2>
+      <div class="status-item"><span style="color:#ca8a04">●</span> ⚠️ Partial: 3 (100%)</div>
+    </div>
+  </div>
+  
+  <div class="filters">
+    <button class="filter-btn active" onclick="filterCards('all')">All (3)</button>
+    <button class="filter-btn" onclick="filterCards('critical')">Critical (0)</button>
+    <button class="filter-btn" onclick="filterCards('high')">High (2)</button>
+    <button class="filter-btn" onclick="filterCards('medium')">Medium (1)</button>
+    <button class="filter-btn" onclick="filterCards('verified')">✅ Verified</button>
+    <button class="filter-btn" onclick="filterCards('not_executed')">❌ Unverified</button>
+  </div>
+  
+  <div id="cards">
+    
+        <div class="card" data-severity="high" data-category="access_control" data-status="partially_verified">
+          <div class="card-header">
+            <span class="fid">F-001</span>
+            <span class="severity-badge" style="background:#ea580c">HIGH (7.5)</span>
+            <span class="status-badge" style="background:#ca8a04">⚠️ Partial</span>
+            <span class="category-tag">access_control</span>
+          </div>
+          <h3>ydata/download_attachment 无鉴权也无归属校验，未登录可遍历 ID 下载全站所有用户附件</h3>
+          <p class="summary">附件下载视图 `download_attachment`（路由 `/ydata/attachment/<id>/download/`）既无认证也没有授权：函数前无 `@login_required`，内部也无 `user=request.user` 或可见性过滤，直接以主键取 `Attachment` 并回写文件原始字节。同文件的 upload_single_file(:31)、remove_attachment(:109) 均加了 `@login_required`，说明这是遗漏而非设计。未登录访客只需递增枚举数字 id 即可遍历并下载全站所有用户上传的附件内容，属典型的认证前 IDOR（水平越权信息泄露）。</p>
+          <div class="detail cvss-block"><strong>CVSS 3.1: 7.5/10.0</strong> <code>CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N</code>
+            <table class="cvss-table"><tr><td><b>AV</b></td><td>Network — 攻击者可通过网络远程利用</td></tr><tr><td><b>AC</b></td><td>Low — 无需特殊条件即可利用</td></tr><tr><td><b>PR</b></td><td>None — 无需任何身份认证</td></tr><tr><td><b>UI</b></td><td>None — 无需用户参与</td></tr><tr><td><b>S</b></td><td>Unchanged — 漏洞只影响自身组件</td></tr><tr><td><b>C</b></td><td>High — 大量敏感数据泄露</td></tr><tr><td><b>I</b></td><td>None — 不影响完整性</td></tr><tr><td><b>A</b></td><td>None — 不影响可用性</td></tr></table>
+          </div>
+          <div class="detail"><strong>Impact:</strong> 任意未授权访客可通过主键遍历下载全站所有用户上传的附件原始文件，包括未发布/私有主题的附材，形成批量数据外泄；响应中的 Content-Disposition 还会泄露原始文件名，利于进一步情报收集。</div>
+          <div class="detail"><strong>PoC:</strong><pre>前置条件：无（未登录状态即可）。
+
+**1) 鉴权缺失的静态确认**
+- `urls.py:30` 把 `^ydata/` 挂到 `ylinux.app.ydata.urls`；`app/ydata/urls.py:9` 把 `attachment/<id>/download/` 映射到 `download_attachment`。
+- `app/ydata/views.py:117` 的 `def download_attachment(request, id):` 上方无任何装饰器；而同文件 `:31 upload_single_file`、`:109 remove_attachment` 都有 `@login_required`。
+
+**2) 对照实验（已实际执行，证明登录门生效且可区分）**
+```
+GET http://192.168.229.128:8001/ydata/uploadsf/1/   # 带 @login_required，非 POST 在任何写操作前返回
+  -> 302, Location: http://192.168.229.128:8001/account/login/?next=/ydata/uploadsf/1/
+
+GET http://192.168.229.128:8001/ydata/attachment/1/  # 无装饰器的兄弟视图 show_attachment
+  -> 404, 正文: "No Attachment matches the given query."（Django DEBUG 页）
+```
+结论：带装饰器的视图返回 302 跳登录，无装饰器的同模块视图匿名直接进入 ORM——证明该模块的鉴权完全依赖装饰器，而 `download_attachment` 与 `show_attachment` 都没有。
+
+**3) 实际下载（待人工执行；服务端会写 dtimes 计数，自动化工具拒绝探测）**
+```bash
+# 先在站内正常上传一个附件拿到 id（或直接枚举），然后用无 Cookie 请求下载：
+curl -i 'http://192.168.229.128:8001/ydata/attachment/<id>/download/'
+# 预期：200 OK，Content-Type 为原文件 MIME，Content-Disposition: attachment; filename=...，响应体为附件原始字节
+
+# 对比：
+curl -i 'http://192.168.229.128:8001/ydata/attachment/<id>/remove/'   # 预期 302 跳登录
+```
+注：当前实例数据库里没有任何 Attachment 记录（id=1,3,7,15 均返回 404），所以本次无法直接观察到 200 的下载响应体，需先上传一个附件再验证。</pre></div>
+          <div class="detail"><strong>Verification:</strong> [人工 HTTP 对照实验（http_probe，匿名）+ 完整静态代码审查。精确的 download 路径因会写 dtimes 计数而被工具状态变更保护规则拦截，未直接请求。] 实际观察：(1) GET /ydata/uploadsf/1/（带 @login_required）-> HTTP 302，Location: http://192.168.229.128:8001/account/login/?next=/ydata/uploadsf/1/，证明本项目登录门确实生效并返回 302；(2) GET /ydata/attachment/1/（show_attachment，无装饰器）-> HTTP 404，DEBUG 页正文 "No Attachment matches the given query."，证明无装饰器的视图匿名可直接到达 ORM 而非跳登录；(3) GET /ydata/attachment/3/、/7/、/15/ 均 404，说明当前实例数据库中没有任何 Attachment 记录；(4) GET / -> 200，站点本身正常。静态证据：app/ydata/views.py:117 `def download_attachment(request, id):` 无任何装饰器，:119 `get_object_or_404(Attachment,pk=id)` 无归属过滤，:124-126 直接 open 并 HttpResponse 返回文件字节；settings.py:98-104 的 MIDDLEWARE_CLASSES 无全局登录拦截。注：HEAD 与 GET 请求 /ydata/attachment/1/download/ 均被工具以“路径命中状态变更保护规则”拒绝，因此未获得该端点的实际 HTTP 响应；且本环境无浏览器截图工具，提供的路径仅为上述 http_probe 控制台输出摘要，不是浏览器截图。</div>
+          <div class="screenshot"><img src="evidence/attachment-idor-http-probe-transcript.txt" alt="非浏览器截图：本环境无浏览器/截图工具，该路径指向本次 http_probe 对照实验的响应摘要（/ydata/uploadsf/1/ -> 302 跳登录 vs /ydata/attachment/1/ -> 404 直达 ORM）。" onerror="this.parentElement.innerHTML='<p class=missing>📷 Screenshot not found: evidence/attachment-idor-http-probe-transcript.txt</p>'"><p>非浏览器截图：本环境无浏览器/截图工具，该路径指向本次 http_probe 对照实验的响应摘要（/ydata/uploadsf/1/ -> 302 跳登录 vs /ydata/attachment/1/ -> 404 直达 ORM）。</p></div>
+          <div class="detail remediation"><strong>Remediation:</strong> 1) 给 `download_attachment` 加 `@login_required`；2) 在视图内做归属/可见性校验（如 `get_object_or_404(Attachment.objects.filter(user=request.user) | Attachment.objects.filter(topic__public=True), pk=id)`），不通过返回 HttpResponseForbidden；3) 改用不可枚举的随机 token 或签名下载链接；4) 删除 `print a.get_absolute_path()` 调试输出，并改为分块流式响应避免整文件读入内存。</div>
+        </div>
+        <div class="card" data-severity="high" data-category="access_control" data-status="partially_verified">
+          <div class="card-header">
+            <span class="fid">F-002</span>
+            <span class="severity-badge" style="background:#ea580c">HIGH (8.3)</span>
+            <span class="status-badge" style="background:#ca8a04">⚠️ Partial</span>
+            <span class="category-tag">access_control</span>
+          </div>
+          <h3>XML-RPC 接口鉴权仅返回布尔值且无对象级授权：任意登录用户可调 delete_all_topic 清空全站主题</h3>
+          <p class="summary">`lib/ylinux_xmlrpc.py` 的 `has_auth()` 仅对账号口令做认证并返回布尔值（`authenticate()` 返回的 user 对象被丢弃），所有 XML-RPC 方法验证这个布尔后就直接执行破坏性操作，完全不绑定调用者身份、也不做对象级授权：`delete_all_topic` 直接 `Topic.objects.all().delete()`，`delete_topic`/`edit_topic` 按任意 id 删改他人主题。这些方法已在 settings.py:164-174 注册并在 `/xmlrpc/` 暴露，且项目已有 `permission_required` 装饰器（lib/django_xmlrpc/decorators.py）却从未应用到任何方法。由于注册开放，任意自助注册的账号即可一次调用抹除全站内容。</p>
+          <div class="detail cvss-block"><strong>CVSS 3.1: 8.3/10.0</strong> <code>CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:H</code>
+            <table class="cvss-table"><tr><td><b>AV</b></td><td>Network — 攻击者可通过网络远程利用</td></tr><tr><td><b>AC</b></td><td>Low — 无需特殊条件即可利用</td></tr><tr><td><b>PR</b></td><td>Low — 需要普通用户权限</td></tr><tr><td><b>UI</b></td><td>None — 无需用户参与</td></tr><tr><td><b>S</b></td><td>Unchanged — 漏洞只影响自身组件</td></tr><tr><td><b>C</b></td><td>Low — 有限信息泄露</td></tr><tr><td><b>I</b></td><td>High — 数据可被完全篡改</td></tr><tr><td><b>A</b></td><td>High — 服务完全不可用</td></tr></table>
+          </div>
+          <div class="detail"><strong>Impact:</strong> 任何拥有一个有效账号（且匿名可自助注册）的远程用户可一次性执行 `Topic.objects.all().delete()` 抹除全站所有论坛/知识库主题，造成不可恢复的数据丢失与全站不可用；同时可任意改写、删除他人主题并读取全站主题内容。</div>
+          <div class="detail"><strong>PoC:</strong><pre>前置条件：需要一对有效账号口令（项目开放 `/account/register/`，已在本次探测中确认匿名可访问并返回 200，故攻击者可自行注册）。
+
+**1. 静态确认**
+- `urls.py:47` 暴露 `^xmlrpc/$` -> `handle_xmlrpc`（`lib/django_xmlrpc/views.py:74`，且带 `@csrf_exempt`）。
+- `settings.py:164-174` 将 `ylinux_xmlrpc.delete_all_topic`、`delete_topic`、`edit_topic`、`new_topic`、`get_topic` 等注册为可调用方法（对应篇名 `metaWeblog.*`）。
+- `lib/ylinux_xmlrpc.py:39-45` 的 `has_auth()` 只返回 bool（丢弃了 `authenticate()` 返回的 user 对象），所有方法仅凭此布尔值即执行操作，无任何 PermissionChecker 或所有者校验；`lib/django_xmlrpc/decorators.py` 里的 `permission_required` 从未被应用到这些方法。
+
+**2. 实际观察（已执行，只读）**
+```
+GET http://192.168.229.128:8001/xmlrpc/        -> 200，页面标题 "XML-RPC Service"（GET 会返回全部已注册方法的 introspection 列表）
+GET http://192.168.229.128:8001/account/register/ -> 200（可自助注册拿凭据）
+```
+XML-RPC 写操作仅接受 POST，而 http_probe 只允许只读 GET，因此未发送实际的销毁请求。
+
+**3. 待人工执行的利用（破坏性，仅在授权测试环境）**
+```python
+import xmlrpclib
+s = xmlrpclib.ServerProxy('http://192.168.229.128:8001/xmlrpc/')
+print(s.system.listMethods())          # 确认 delete_all_topic 在册
+# 先验证布尔鉴权：用无效口令应报 -1 Authentication Failure
+# 再用任意普通账号：
+s.delete_all_topic('<ANY_USER>', '<ANY_PASSWORD>')   # 预期返回 True，全站 Topic 被清空
+# 或定向删除他人主题：
+s.delete_topic(<他人topic_id>, '<ANY_USER>', '<ANY_PASSWORD>')
+```</pre></div>
+          <div class="detail"><strong>Verification:</strong> [人工 HTTP（http_probe 只读 GET）+ 完整静态代码审查（阅读 lib/ylinux_xmlrpc.py 全文、lib/django_xmlrpc/views.py、dispatcher.py、settings.py XMLRPC_METHODS）] 实际观察：(1) GET http://192.168.229.128:8001/xmlrpc/ -> HTTP 200，返回 XML-RPC 服务的 introspection 页面（handle_xmlrpc 的 GET 分支 xmlrpcdispatcher.system_listMethods()，lib/django_xmlrpc/views.py:93-118），证实 XML-RPC 端点匿名可达且已启用；(2) GET /account/register/ -> HTTP 200，证实可自助注册以获取任意凭据。静态证据：settings.py:164-174 将 delete_all_topic/delete_topic/edit_topic/get_topic 等注册到 dispatcher；lib/ylinux_xmlrpc.py:39-45 has_auth 仅 `return True`/`False`（丢弃 user 对象）；:60-69 delete_all_topic 验证后直接 `Topic.objects.all().delete()`；:47-58 delete_topic 与 :168-185 edit_topic 使用 `Topic.objects.get(pk=id)` 无 user 过滤。未执行部分：真正的销毁调用需 POST XML-RPC，而 http_probe 仅允许只读 GET，因此未发送（也不会在未授权情况下发送破坏性请求）；本环境亦无浏览器截图工具，故未能提供浏览器截图，以上仅为实时 http_probe 响应摘要。</div>
+          <div class="screenshot"><img src="evidence/xmlrpc-authz-http-probe-transcript.txt" alt="非浏览器截图：本环境无浏览器/截图工具；该路径指向 http_probe 对 /xmlrpc/ 与 /account/register/ 的响要（均为 200）。" onerror="this.parentElement.innerHTML='<p class=missing>📷 Screenshot not found: evidence/xmlrpc-authz-http-probe-transcript.txt</p>'"><p>非浏览器截图：本环境无浏览器/截图工具；该路径指向 http_probe 对 /xmlrpc/ 与 /account/register/ 的响要（均为 200）。</p></div>
+          <div class="detail remediation"><strong>Remediation:</strong> 1) 让 `has_auth()` 返回 `authenticate()` 得到的 user 对象（而非 bool），并把该主体显式传入每个业务函数；2) 在每个方法内做对象级授权（如 `topic = get_object_or_404(Topic, pk=id, user=user)`），或改用 `django_xmlrpc.decorators.permission_required` 并用自建 Permission 模型校验；3) 删除 `delete_all_topic` 这类全局销毁方法，或限定为超级管理员并加二次确认；4) 给 `new_topic`/`edit_topic` 补上权限与归属校验（`new_topic:204` 现直接用客户端传的用户名查 User）；5) 将 `Fault(-255, ... % str(e))` 改为不泄露内部异常信息的通用错误。</div>
+        </div>
+        <div class="card" data-severity="medium" data-category="xss" data-status="partially_verified">
+          <div class="card-header">
+            <span class="fid">F-003</span>
+            <span class="severity-badge" style="background:#ca8a04">MEDIUM (6.3)</span>
+            <span class="status-badge" style="background:#ca8a04">⚠️ Partial</span>
+            <span class="category-tag">xss</span>
+          </div>
+          <h3>存储型 XSS：Markdown 转换未净化后，body_html 在多个模板以 |safe 不转义输出</h3>
+          <p class="summary">用户提交的主题/帖子正文经 Markdown 转换后从未做 HTML 净化（`ylinux_text_filter` 位于 `# Convert` 之前，仅做 `[A:id]`/`[w:id]`/`[i:id]` 标记替换，不转义任何标签），而 Python-Markdown 默认放行原始 HTML；生成的 `body_html` 随后在多个模板中用 `|safe` 不转义输出。因此任何能发帖/回帖的登录用户（注册开放，自助注册即可）可写入 `<script>` 实现存储型 XSS，在每一位同主题访客（包括管理员）的浏览器中执行。</p>
+          <div class="detail cvss-block"><strong>CVSS 3.1: 6.3/10.0</strong> <code>CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:H/A:N</code>
+            <table class="cvss-table"><tr><td><b>AV</b></td><td>Network — 攻击者可通过网络远程利用</td></tr><tr><td><b>AC</b></td><td>Low — 无需特殊条件即可利用</td></tr><tr><td><b>PR</b></td><td>Low — 需要普通用户权限</td></tr><tr><td><b>UI</b></td><td>Required — 需要受害者主动操作（如点击链接、访问页面）</td></tr><tr><td><b>S</b></td><td>Unchanged — 漏洞只影响自身组件</td></tr><tr><td><b>C</b></td><td>Low — 有限信息泄露</td></tr><tr><td><b>I</b></td><td>High — 数据可被完全篡改</td></tr><tr><td><b>A</b></td><td>None — 不影响可用性</td></tr></table>
+          </div>
+          <div class="detail"><strong>Impact:</strong> 任何能回帖的普通注册用户只需在正文中写入原始 HTML/JS，该脚本会在每一位浏览该主题的访客浏览器中执行（包括管理员），可窃取会话 Cookie（自定义 SessionMiddleware 下 cookie 未设 httponly，见 app/sessions/middleware.py:37-41）、以受害者身份执行任意站内操作，并结合 settings.py:18 的 DEBUG=True 进一步利用。</div>
+          <div class="detail"><strong>PoC:</strong><pre>前置条件：一个普通登录账号（/account/register/ 匿名返回 200，可自行注册），且能访问目标 catalog。
+
+**1. 注入（提交带 HTML 的正文）**
+```
+POST /wiki/topic/<topic_id>/addpost/          (需先登录，带 session cookie)
+Content-Type: application/x-www-form-urlencoded
+
+body=%3Cscript%3Ealert(document.cookie)%3C%2Fscript%3E
+```
+等价地可通过 XML-RPC 写入：`metaWeblog.newPost` / `editPost` -> `topic.save_file(...)`（lib/ylinux_xmlrpc.py:181）。
+
+**2. 处理链路（无任何净化）**
+`app/ydata/models.py:190-200` `save_file()` 先 `f.write(text)` 写入 `<id>.src`，再调用 `Markdown(extensions=['fenced_code']).convertFile(..., myfilter=ylinux_text_filter)`。`lib/markdown/__init__.py:456-459` 显示 `myfilter` 在 `# Convert` **之前**执行，而 `ylinux_text_filter`（app/ydata/models.py:396-452）只做 `[A:1]`、`[w:1]`、`[i:1]` 标记替换，**不做任何 HTML 转义或白名单过滤**；Python-Markdown 默认放行原始 HTML，因此 `<script>` 原样进入 `<id>.html` 并被读为 `body_html`。
+
+**3. 触发**
+```
+GET /wiki/topic/<topic_id>/
+```
+`templates/wiki/topic.html:54` `{{ topic.body_html|safe }}` 输出未转义 HTML；回复列表走 `{{ POST_HTML|safe }}`（:59），内部模板 `app/wiki/utils.py:18` 也是 `{{ post.body_html|safe }}`；论坛侧 `templates/bbs/topic.html:23,30` 同样 `|safe`。
+
+**4. 实际验证情况（如实）**
+当前实例内容库为空：实测 `GET /wiki/topic/1/` -> 302 `/wiki/topic_not_exist/1/`，`GET /wiki/topic/2/` -> 302 `/wiki/topic_not_exist/2/`，`GET /wiki/catalog/1/` -> 302 `/wiki/catalog_not_exist/1/`；且 http_probe 仅允许只读 GET，无法提交回帖。故本项为代码链路完全证实、端到端待在有内容的实例上人工复现。</pre></div>
+          <div class="detail"><strong>Verification:</strong> [完整静态代码链路审查（read_file 跳转验证 注入→转换→输出 全路径）+ http_probe 只读路由探测] 静态确认完整无净化链路：(1) app/ydata/models.py:190-200 `save_file()` 写入正文后调用 `Markdown(...).convertFile(..., myfilter=ylinux_text_filter)`；(2) app/ydata/models.py:396-452 的 `ylinux_text_filter` 只做三种 `[x:id]` 标记的正则替换，无 HTML 转义；且 lib/markdown/__init__.py:456-459 显示 `myfilter` 在 `# Convert` 之前执行，故它不可能在转换后做净化；(3) 输出端 templates/wiki/topic.html:54 `{{ topic.body_html|safe }}`、:59 `{{ POST_HTML|safe }}`、app/wiki/utils.py:18 `{{ post.body_html|safe }}`、templates/bbs/topic.html:23/30 均为 `|safe`；(4) 发帖入口 app/wiki/views.py:132 `@login_required def add_post` 仅要求登录 + catalog.has_access，而 /account/register/ 已实测返回 200。动态验证未能完成：实例内容为空，GET /wiki/topic/1/ -> 302 /wiki/topic_not_exist/1/，GET /wiki/topic/2/ -> 302 /wiki/topic_not_exist/2/，GET /wiki/catalog/1/ -> 302 /wiki/catalog_not_exist/1/；http_probe 仅允许只读 GET 无法提交回帖，且本环境无浏览器/截图工具，故未提供浏览器截图，未编造执行结果。</div>
+          <div class="screenshot"><img src="evidence/stored-xss-http-probe-transcript.txt" alt="非浏览器截图：本环境无浏览器/截图工具；该路径指向本次 http_probe 路由探测响应摘要（主题与 catalog 均不存在，无法完成端到端复现）。" onerror="this.parentElement.innerHTML='<p class=missing>📷 Screenshot not found: evidence/stored-xss-http-probe-transcript.txt</p>'"><p>非浏览器截图：本环境无浏览器/截图工具；该路径指向本次 http_probe 路由探测响应摘要（主题与 catalog 均不存在，无法完成端到端复现）。</p></div>
+          <div class="detail remediation"><strong>Remediation:</strong> 1) 不要直接对 `body_html` 使用 `|safe`：在 `save_file()` 的 Markdown 转换之后用 HTML 白名单库（如 bleach）净化输出再存储；2) 在 Markdown 调用上启用 `safe_mode='escape'` 作为基线防线；3) 将 `ylinux_text_filter` 生成的 `a.name`/`t.name`/`img.name` 做 HTML 属性转义（当前直接 `%s` 拼入 HTML 属性，见 app/ydata/models.py:408、444）；4) 增加 Content-Security-Policy 头作纵深防御；5) 为自定义 session cookie 补上 httponly 与 secure。</div>
+        </div>
+  </div>
+</div>
+
+<script>
+function filterCards(filter) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  document.querySelectorAll('.card').forEach(card => {
+    if (filter === 'all') { card.classList.remove('hidden'); return; }
+    const sev = card.dataset.severity;
+    const status = card.dataset.status;
+    if (filter === 'verified') { card.classList.toggle('hidden', status !== 'verified'); }
+    else if (filter === 'not_executed') { card.classList.toggle('hidden', status !== 'not_executed' && status !== 'unknown'); }
+    else { card.classList.toggle('hidden', sev !== filter); }
+  });
+}
+</script>
+</body>
+</html>

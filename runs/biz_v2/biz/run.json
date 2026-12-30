@@ -1,0 +1,257 @@
+{
+  "tool": "SecAgent-biz",
+  "version": "0.1.0",
+  "generated_at": "2026-12-30T07:18:49+08:00",
+  "elapsed_seconds": 202.97,
+  "target_commit": "unknown",
+  "mode": "biz",
+  "phases": {
+    "ast": {
+      "elapsed": 0.053,
+      "findings": 28,
+      "stats": {
+        "total_views_checked": 28,
+        "violations_found": 28,
+        "elapsed_seconds": 0.053
+      }
+    },
+    "analyst": {
+      "role": "analyst",
+      "turns": 38,
+      "stop_reason": "finished",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 1551845,
+        "completion_tokens": 26475,
+        "total_tokens": 1578320
+      },
+      "stats": {
+        "http_probe": 3,
+        "submit_finding": 5,
+        "finish": 1
+      },
+      "files_read": {
+        "app/account/views.py": 240,
+        "app/admin/views.py": 481,
+        "app/account/decorators.py": 82,
+        "app/account/models.py": 430,
+        "app/account/backends.py": 148,
+        "app/ydata/views.py": 149,
+        "urls.py": 64,
+        "app/home/views.py": 81,
+        "lib/ylinux_xmlrpc.py": 252,
+        "settings.py": 177,
+        "app/syndication/views.py": 209,
+        "app/wiki/views.py": 467,
+        "app/wiki/utils.py": 36,
+        "app/ydata/models.py": 452,
+        "app/account/urls.py": 17,
+        "app/admin/forms.py": 160,
+        "app/ylab/views.py": 48,
+        "app/ydata/util.py": 176,
+        "app/ylab/urls.py": 9,
+        "app/ydata/urls.py": 10,
+        "app/sessions/models.py": 71,
+        "app/sessions/middleware.py": 42,
+        "templates/wiki/post.html": 14,
+        "app/ydata/forms.py": 128,
+        "lib/markdown/__init__.py": 215,
+        "templates/wiki/topic.html": 69,
+        "app/home/forms.py": 9
+      },
+      "probes": [
+        {
+          "method": "GET",
+          "path": "/account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/",
+          "status": 403,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>",
+          "note": "Check reflected XSS in password_reset error message (key not escaped)"
+        },
+        {
+          "method": "GET",
+          "path": "/xmlrpc/",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\"\n\"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\n\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"zh\" lang=\"zh\">\n\n  <head>\n    <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/>\n    <meta name=\"google-site-verification\" content=\"2dFdZjchnNfxrEjgxT9Uj_oeqHOtAcEykLwQZ5HCbSY\" />\n    <link REL=\"SHORTCUT ICON\" HREF=\"/ymedia/images/favicon.ico\">\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/main.css\" />\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/home.css\" />\n    XML-RPC Service\n    <link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS 2.0\" href=\"/wiki/topic/news/\" />\n    <script type=\"text/javascript\" src=\"/ymedia/js/jquery-1.6.2.min.js\" ></script>\n    <script type=\"text/javascript\" src=\"/ymedia/js/ylinux.js\" ></script>\n  </head>\n\n  <!-- body 用 container 包容，分4块： header,navigator,content,footer -->  \n  <body>\n    <div id=\"container\">\n\n      <div id=\"header\">\n\n        <div id=\"logo\"><a href=\"/\"><img src=\"/ymedia/images/ylinux-logo.gif\" alt=\"YLinux\"/></a></div>\n        <div id=\"welcome\"><span>我们不只关注 GNU/Linux ！</span></div>\n\n        <div class=\"right\">\n\n          <div id=\"tools\">\n            <form method=\"get\" action=\"http://www.google.com/search\" target=\"google_window\">\n              <input type=\"text\" name=\"as_q\" size=\"16\" maxlength=\"255\" value=\"\" id=\"s\"/>\n              <input type=\"image\" src=\"/ymedia/images/btn_search_box.gif\" width=\"27\" height=\"24\" id=\"go\" alt=\"Search\" title=\"Search\" />\n              <!--<input type=\"submit\" name=\"sa\" value=\"搜索\"/>-->\n              <input name=\"as_sitesearch\" value=\"ylinux.org\" type=\"hidden\"/>\n              <input name=\"newwindow\" value=\"1\" type=\"hidden\"/>\n              <input name=\"complete\" value=\"1\" type=\"hidden\"/>\n              <input name=\"forid\" value=\"zh-CN\" type=\"hidden\"/>\n              <input type=\"hidden\" name=\"num\" value=\"10\"/>\n              <input name=\"btnG\" value=\"Google+%E6%90%9C%E7%B4%A2&\" type=\"hidden\"/>\n              <input name=\"as_ft\" value=\"1\" type=\"hidden\"/>\n              <input name=\"as_qdr\" value=\"all\" type=\"hidden\"/>\n              <input name=\"as_occt\" value=\"any\" type=\"hidden\"/>\n              <input name=\"as_dt\" value=\"i\" type=\"hidden\"/>\n            </form>\n          </div>\n\n          <div id=\"account\">\n            \n            <!--<a href=\"/account/login/\">登录</a> <a href=\"/account/register/\"><b>注册</b></a>-->\n            <span id=\"login\"><button type=\"button\" onclick=\"javascript: ajax_create_login()\">登录</button></span>\n            <span id=\"register\"><button type=\"button\">注册</button></span>\n            \n          </div>\n\n        </div>\n\n        <div id=\"navigator\">\n          <span>\n            <a href=\"/\" title=\"YLinux.org 的主页\">首页</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">新闻</a>\n            <a href=\"/me\" title=\"此部分还在开发中 ...\">ME</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">项目</a>\n            <a href=\"/wiki\" title=\"综合知识之库\">知识库</a>\n          </span>\n          <a href=\"/wiki/topic/news/\"><img src=\"/ymedia/images/feed.gif\" alt=\"订阅最近动态\"/></a>\n        </div>\n\n      </div>\n      <!-- 结束 header -->\n\n\n\n      <!-- 开始 content -->\n      <div id=\"content\">\n      \n<h2>XML-RPC Service</h2>\n\n<p>You need to invoke this service using an XML-RPC Client.</p>\n\n<h3>The following methods are available :</h3>\n\n\n<div class=\"functions\">\n  <h4>delete_all_topic</h4>\n  <div class=\"function_desc\">\n    <strong>Types of arguments :</strong> string, string\n    <br />\n    <strong>Type of return :</strong> string\n    <br />\n    <pre class=\"function_doc\">delete all topic</pre>\n  </div>\n</div>\n\n<div class=\"functions\">\n  <h4>delete_topic</h4>\n  <div class=\"function_desc\">\n    <strong>Types of arguments :</strong> string, string, string\n    <br />\n    <strong>Type of return :</strong> string\n    <br />\n    <pre class=\"function_doc\">delete one topic</pre>\n  </div>\n</div>\n\n<div class=\"functions\">\n  <h4>metaWeblog.editPost</h4>\n  <div class=\"function_desc\">\n    <strong>Types of arg",
+          "note": "Check xmlrpc endpoint availability and XMLRPC_DEBUG output"
+        },
+        {
+          "method": "GET",
+          "path": "/account/logout/?next=http://evil.example.com/",
+          "status": 302,
+          "location": "http://evil.example.com/",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "Check open redirect via next parameter in logout view"
+        }
+      ],
+      "final": {
+        "summary": "本次对 ylinux_old-master（Python 2 / Django 1.x 风格，自研 auth/session 框架）做了业务逻辑安全审计，共登记 4 条经代码核实的发现（2 条高、2 条中/高）：\n\n- **F-001（HIGH, xss）** `app/account/views.py:208` 的 password_reset（及 L102 的 register）在 key 不存在时用 `'<h1>错误的 Key ： %s </h1>' % key` 拼入 HttpResponseForbidden，key 来自 `(?P<key>.+)/$`。**已用 http_probe 实测确认**：GET `/account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/` 返回 403，响应体原样包含 `<img src=x onerror=alert(1)>` → 反射型 XSS，可窃取自定义 session Cookie。\n- **F-002（HIGH, access_control/CWE-639）** `app/wiki/views.py:449-467` 的 editPostAJAX 仅有 @login_required，缺少 `post.user != request.user` 校验（同文件 del_post:277、edit_topic:217、manage_topic:242 都有），任意登录用户可枚举 postID 覆写他人帖子正文（body_html 以 `|safe` 渲染，可升级为存储型 XSS），GET 模式还能读取任意帖子。\n- **F-003（MEDIUM, open_redirect/CWE-601）** `app/account/views.py:55-60` logout 直接把 `request.GET['next']` 交给 HttpResponseRedirect。**已用 http_probe 实测确认**：GET `/account/logout/?next=http://evil.example.com/` → 302 `Location: http://evil.example.com/`。\n- **F-004（HIGH, access_control/CWE-639）** `app/ydata/views.py:117` download_attachment 无 @login_required、也未调用 `Catalog.has_access()`，按自增 id 返回任意附件内容且会写库（dtimes+=1）。同文件 upload_single_file/remove_attachment 均有 @login_required。\n\n对预扫描清单逐条核实的结论（28 项）：大量 admin/* 视图的“Missing ownership/sanitization/scope”为**误报**——这些视图均有 `@permission_required(...)` 且 `User.has_perm()` 对 superuser 直接返回 True、对 AnonymousUser 返回 False，属框架层权限保护；`feed`（syndication 通用视图）、`contact`、`update_post_profile` 等虽无认证但与当前风险不匹配或不构成可利用漏洞。真正成立的是上述 F-001～F-004。\n\n另发现但未验证时间不足的高疑点（已写入 open_questions）：全局未见 `CsrfViewMiddleware`/`csrf_token`（除一个模板），存在系统性 CSRF；`app/admin/views.py:358-365` reboot 用 `os.popen('whoami')` + `os.system('killall -u %s')`；`settings.py` 硬编码 SECRET_KEY＝用于 md5 签名的密钥（session tamper_check）且 DEBUG=True、DATABASES 硬编码口令；`app/account/views.py` 登录/注册/重置均无速率限制；request_register 对“邮件已存在”返回差异化提示（用户枚举）；`lib/ylinux_xmlrpc.py` 中 new_media/metaWeblog 等方法仅做口令认证但 `reference` 未定义 settings、blogger_* 用未定义 auth_user；`app/ylab/views.py:37` update_post_profile 无任何认证却遍历全部 Post 写库。",
+        "coverage": "已读并审计：urls.py、settings.py、app/account/{views.py,models.py,urls.py,backends.py,decorators.py}、app/admin/{views.py,forms.py}、app/wiki/{views.py,utils.py}、app/ydata/{views.py,models.py,forms.py,urls.py,util.py}、app/home/{views.py,forms.py}、app/ylab/views.py、app/syndication/views.py、app/sessions/{models.py,middleware.py}、lib/ylinux_xmlrpc.py、lib/markdown/__init__.py（safe_mode 默认值）、templates/wiki/{topic.html,post.html}，以及全仓 search(csrf_token/csrf_protect)。已用 http_probe 做了 3 次只读验证（password_reset XSS、logout open redirect、/xmlrpc/ 可达性），另一个下载路由被工具的状态变更保护规则拦下。\n\n未覆盖/未完成：app/bbs、app/blog、app/me、app/admin/urls.py 未逐一读；模板全量检查（|safe 输出点）只抽查 2 个；未做登录后（带 cookie）的动态验证，所有越权类发现停留在代码级 partially_verified；未对 XML-RPC 端点发送实际调用（需写操作）；未复核 CSRF 是否由部署层代理补上。",
+        "open_questions": "1) 全局无 CsrfViewMiddleware、模板中仅 1 处 {% csrf_token %}（templates/wiki/ajax_add_topic.html:56），推测全站 POST 端点（含 admin 删除/编辑、editPostAJAX、replayAJAX）均可被跨站伪造；但需确认是否有前端 JS 自行加 token 或部署层保护，未能在剩余轮次内验证（建议单独提为 CSRF 发现）。\n2) app/admin/views.py:358-365 reboot 使用 os.popen('whoami') 结果拼入 os.system('killall -u %s' % user)：当前 user 来自系统 whoami 而非请求输入，暂判为不可控；若后续改为取请求参数则立即成为命令注入，建议加固。\n3) settings.py:79 硬编码 SECRET_KEY 且被 app/sessions/models.py:18,63 用 md5(pickled+SECRET_KEY) 作为 session 序列化签名 → 若密钥泄露可直接伪造/替换 session 数据并经 pickle.loads 反序列化，需评估是否构成 pickle 反序列化 RCE 链。\n4) app/ylab/views.py:37 update_post_profile 无任何认证即可遍历并改写所有 Post 的 touser/updated（状态机/数据完整性），URL /lab/update_post_profile 可匿名触发，未做动态验证（属写操作）。\n5) app/account/views.py:173-196 password_reset_request 对不存在邮箱返回 NOT_EXIST_EMAIL 明确提示，request_register(L71-83) 也区分“已申请/已注册/新邮箱”，构成账户枚举；无速率限制。\n6) lib/ylinux_xmlrpc.py 中 new_media 等引用未 import 的 settings、blogger_* 调用未定义的 auth_user、has_auth 只做口令认证不做权限判断（普通用户可 delete_all_topic 级联删除所有主题）——需确认该端点是否被实际启用（/xmlrpc/ 返回 200 页面，但未发实际 XML-RPC 调用）。\n7) app/admin/views.py:375 email_to_all / 431 push_news 权限门槛为 'ydata.delete_catalog'（注释自称“先随便选个高级点的权限”），属权限粒度错配，影响评估未完成。"
+      },
+      "started_at": "2026-12-30T07:15:26+08:00",
+      "finished_at": "2026-12-30T07:18:05+08:00"
+    },
+    "reviewer": {
+      "role": "reviewer",
+      "turns": 20,
+      "stop_reason": "finished",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 313369,
+        "completion_tokens": 6856,
+        "total_tokens": 320225
+      },
+      "stats": {
+        "http_probe": 4,
+        "submit_review": 3,
+        "finish_review": 1
+      },
+      "files_read": {
+        "app/account/views.py": 254,
+        "app/account/urls.py": 17,
+        "app/wiki/views.py": 467,
+        "app/ydata/models.py": 412,
+        "app/wiki/urls.py": 60,
+        "urls.py": 64,
+        "app/ydata/views.py": 140,
+        "templates/wiki/editPostAJAX.html": 21,
+        "app/account/middleware.py": 85
+      },
+      "probes": [
+        {
+          "method": "GET",
+          "path": "/account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/",
+          "status": 403,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>",
+          "note": "F-001: 验证 password_reset 403 响应是否原样反射 key 参数"
+        },
+        {
+          "method": "GET",
+          "path": "/account/logout/?next=http://evil.example.com/",
+          "status": 302,
+          "location": "http://evil.example.com/",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "F-003: 验证 logout 是否对 next 参数做 302 跳转到外部域名"
+        },
+        {
+          "method": "GET",
+          "path": "/wiki/editPostAJAX/1/",
+          "status": 404,
+          "location": "",
+          "content_type": "text/html",
+          "body": "\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\">\n<html lang=\"en\">\n<head>\n  <meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n  <title>Page not found at /wiki/editPostAJAX/1/</title>\n  <meta name=\"robots\" content=\"NONE,NOARCHIVE\">\n  <style type=\"text/css\">\n    html * { padding:0; margin:0; }\n    body * { padding:10px 20px; }\n    body * * { padding:0; }\n    body { font:small sans-serif; background:#eee; }\n    body>div { border-bottom:1px solid #ddd; }\n    h1 { font-weight:normal; margin-bottom:.4em; }\n    h1 span { font-size:60%; color:#666; font-weight:normal; }\n    table { border:none; border-collapse: collapse; width:100%; }\n    td, th { vertical-align:top; padding:2px 3px; }\n    th { width:12em; text-align:right; color:#666; padding-right:.5em; }\n    #info { background:#f6f6f6; }\n    #info ol { margin: 0.5em 4em; }\n    #info ol li { font-family: monospace; }\n    #summary { background: #ffc; }\n    #explanation { background:#eee; border-bottom: 0px none; }\n  </style>\n</head>\n<body>\n  <div id=\"summary\">\n    <h1>Page not found <span>(404)</span></h1>\n    <table class=\"meta\">\n      <tr>\n        <th>Request Method:</th>\n        <td>GET</td>\n      </tr>\n      <tr>\n        <th>Request URL:</th>\n      <td>http://192.168.229.128:8001/wiki/editPostAJAX/1/</td>\n      </tr>\n    </table>\n  </div>\n  <div id=\"info\">\n    \n      <p>\n      Using the URLconf defined in <code>urls</code>,\n      Django tried these URL patterns, in this order:\n      </p>\n      <ol>\n        \n          <li>\n            \n                \n                \n            \n                ^$\n                [name='index']\n            \n          </li>\n        \n          <li>\n            \n                \n                \n            \n                ^about/$\n                [name='about']\n            \n          </li>\n        \n          <li>\n            \n                \n                \n            \n                ^contact/$\n                [name='contact']\n            \n          </li>\n        \n          <li>\n            \n                \n                \n            \n                ^coding/$\n                \n            \n          </li>\n        \n          <li>\n            \n                \n                \n            \n                ^sitemap.txt/$\n                \n            \n          </li>\n        \n          <li>\n            \n                \n                \n            \n                ^robots.txt/$\n                \n            \n          </li>\n        \n          <li>\n            \n                ^admin/\n                \n            \n          </li>\n        \n          <li>\n            \n                ^account/\n                \n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n                \n            \n                ^$\n                [name='index']\n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n                \n            \n                ^catalog_not_exist/(?P&lt;id&gt;\\d+)/$\n                [name='catalog_not_exist']\n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n                \n            \n                ^topic_not_exist/(?P&lt;id&gt;\\d+)/$\n                [name='topic_not_exist']\n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n                \n            \n                ^post_not_exist/(?P&lt;id&gt;\\d+)/$\n                [name='post_not_exist']\n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n                \n            \n                ^catalog/$\n                [name='catalogs']\n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n                \n            \n                ^catalog/(?P&lt;id&gt;\\d+)/$\n                [name='show_catalog']\n            \n          </li>\n        \n          <li>\n            \n                ^wiki/\n        ",
+          "note": "F-002: 验证 finding PoC 中写的 /wiki/editPostAJAX/1/ 路由是否存在"
+        },
+        {
+          "method": "GET",
+          "path": "/ydata/attachment/1/",
+          "status": 404,
+          "location": "",
+          "content_type": "text/html",
+          "body": "\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\">\n<html lang=\"en\">\n<head>\n  <meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n  <title>Page not found at /ydata/attachment/1/</title>\n  <meta name=\"robots\" content=\"NONE,NOARCHIVE\">\n  <style type=\"text/css\">\n    html * { padding:0; margin:0; }\n    body * { padding:10px 20px; }\n    body * * { padding:0; }\n    body { font:small sans-serif; background:#eee; }\n    body>div { border-bottom:1px solid #ddd; }\n    h1 { font-weight:normal; margin-bottom:.4em; }\n    h1 span { font-size:60%; color:#666; font-weight:normal; }\n    table { border:none; border-collapse: collapse; width:100%; }\n    td, th { vertical-align:top; padding:2px 3px; }\n    th { width:12em; text-align:right; color:#666; padding-right:.5em; }\n    #info { background:#f6f6f6; }\n    #info ol { margin: 0.5em 4em; }\n    #info ol li { font-family: monospace; }\n    #summary { background: #ffc; }\n    #explanation { background:#eee; border-bottom: 0px none; }\n  </style>\n</head>\n<body>\n  <div id=\"summary\">\n    <h1>Page not found <span>(404)</span></h1>\n    <table class=\"meta\">\n      <tr>\n        <th>Request Method:</th>\n        <td>GET</td>\n      </tr>\n      <tr>\n        <th>Request URL:</th>\n      <td>http://192.168.229.128:8001/ydata/attachment/1/</td>\n      </tr>\n    </table>\n  </div>\n  <div id=\"info\">\n    \n      <p>No Attachment matches the given query.</p>\n    \n  </div>\n\n  <div id=\"explanation\">\n    <p>\n      You're seeing this error because you have <code>DEBUG = True</code> in\n      your Django settings file. Change that to <code>False</code>, and Django\n      will display a standard 404 page.\n    </p>\n  </div>\n</body>\n</html>\n",
+          "note": "F-004: 确认 show_attachment 是否匿名可访问（间接佐证 download 无认证）"
+        }
+      ],
+      "final": {
+        "summary": "对 4 条发现逐条独立复核，全部 confirmed（其中两条附带 PoC/措辞修正建议）。\\n\\nF-001（反射型 XSS，password_reset 403）：confirmed。app/account/views.py:208 用 `'<h1>错误的 Key ： %s </h1>' % key` 直接拼 HttpResponseForbidden，key 来自 urls.py:13 的 `(?P<key>.+)/$`；我自行 http_probe GET /account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/ 返回 403、text/html、响应体原样含 `<img src=x onerror=alert(1)>`，未转义。register(L102) 同样问题。\\n\\nF-002（editPostAJAX IDOR）：confirmed。app/wiki/views.py:447-467 只有 @login_required，取 Post 后直接 `post.body = post_body; post.save()`，无 post.user != request.user、无 Catalog.has_access；对照 del_post(L277) 有归属校验、模板 editPostAJAX.html:11 也按 user==post.user 隐藏“编辑”按钮，属服务端遗漏。修正点：PoC 中 /wiki/editPostAJAX/1/ 我实测为 404，正确路由是 urls.py:54 的 `/wiki/post/<postID>/editAJAX/`；二次存储型 XSS 受 Post.save 中 Markdown(safe_mode='escape') 限制（markup 默认 markdown），只能算次要影响。\\n\\nF-003（logout 开放重定向）：confirmed。views.py:55-60 无认证装饰器，next 未做同源校验即进 HttpResponseRedirect；我实测 GET /account/logout/?next=http://evil.example.com/ 返回 302 且 Location 为外部域名。\\n\\nF-004（download_attachment 缺认证/授权）：confirmed。app/ydata/views.py:117 定义前无 @login_required（对比 L31 upload_single_file、L109 remove_attachment 均有），函数体不调用 Catalog.has_access（该函数在 wiki/views.py:141/172/192/423 全站唯一被使用处，ydata 侧从未调用），直接 open(a.get_absolute_path()) 回传文件且对 GET 做 dtimes+=1 写库。对照 show_attachment(L102) 同样无装饰器，实测 /ydata/attachment/1/ 匿名可达（路由匹配、仅因无该行数据而 404），佐证 ydata 附件视图普遍缺认证。PoC 需注意目标库中需存在附件 ID 才能取到文件。\\n\\n整体判断：4 条根因证据引用与代码一致，无张冠李戴，未发现把管理员功能当作越权的误报；主要纠正是 F-002 的 PoC 路由错误与其 XSS 影响的夸大，以及 F-004 的 PoC 依赖实际存在的附件记录。",
+        "coverage": "repo_overview；app/account/views.py(1-254)、app/account/urls.py、app/account/middleware.py；app/wiki/views.py(260-300,430-467)、app/wiki/urls.py(40-60)、templates/wiki/editPostAJAX.html；app/ydata/views.py(25-45,100-140)、app/ydata/urls.py、app/ydata/models.py(80-112,128-160,225-275,345-412)；urls.py、settings.py(MIDDLEWARE_CLASSES)；http_probe 4 次（/account/password/reset/<payload>/、/account/logout/?next=external、/wiki/editPostAJAX/1/、/ydata/attachment/1/）"
+      },
+      "started_at": "2026-12-30T07:18:05+08:00",
+      "finished_at": "2026-12-30T07:18:49+08:00"
+    }
+  },
+  "config": {
+    "repo": "D:\\code\\aiAgent_my_proj\\SEC4AI\\ylinux_old-master",
+    "model": "deepseek-v4.1-flash-1214",
+    "api_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "live_url": "http://192.168.229.128:8001",
+    "enable_review": true,
+    "max_turns": 40,
+    "review_max_turns": 20,
+    "file_count": 345
+  },
+  "reviews": [
+    {
+      "finding_id": "F-001",
+      "verdict": "confirmed",
+      "reason": "独立核实：app/account/views.py:202-208 的 password_reset 在 Register.DoesNotExist 时直接返回 `u'<h1>错误的 Key ： %s </h1>' % key`，key 来自 urls.py:13 的 `(?P<key>.+)/$` 正则，完全可控且不匹配哈希格式（任意字符均可）。我自行发起只读 http_probe，GET /account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/ 返回 403，Content-Type: text/html，响应体原样为 `<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>`，未被转义，HTML 标签会被解析，反射型 XSS 成立（无 HttpOnly 不属于必要条件，XSS 本身已确认）。register 视图 L102 同样问题。严重度 medium/置信度 high 描述与代码相符。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 208,
+          "end_line": 208,
+          "quote": "        return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)"
+        },
+        {
+          "path": "app/account/urls.py",
+          "line": 13,
+          "end_line": 13,
+          "quote": "    url(r'^password/reset/(?P<key>.+)/$', 'password_reset', name='password_reset'),"
+        }
+      ]
+    },
+    {
+      "finding_id": "F-003",
+      "verdict": "confirmed",
+      "reason": "独立复核：app/account/views.py:55-60 的 logout 中 `@login_required` 被注释掉，`previous_url = request.GET.get('next')` 未经任何同源判定就传入 `HttpResponseRedirect(previous_url or '/')`，该 Django 版本（defaults.urls 风格，应为 1.3/1.4）的 HttpResponseRedirect 不做 host 白名单。我自行发起的只读 http_probe：GET /account/logout/?next=http://evil.example.com/ 返回 302 且 Location: http://evil.example.com/，动态确认外部任意 URL 可控。影响为钓鱼/跳板，severity medium 略偏高但可接受，根因与描述一致。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 58,
+          "end_line": 58,
+          "quote": "    previous_url = request.GET.get('next')"
+        },
+        {
+          "path": "app/account/views.py",
+          "line": 60,
+          "end_line": 60,
+          "quote": "    return HttpResponseRedirect(previous_url or '/')"
+        }
+      ]
+    },
+    {
+      "finding_id": "F-002",
+      "verdict": "confirmed",
+      "reason": "独立复核代码：app/wiki/views.py:447-467 的 editPostAJAX 仅有 @login_required，函数体内 `post = get_object_or_404(Post, pk = postID)` 后直接从 request.POST 取 body 并 `post.body = post_body; post.save()`，全程没有 `post.user != request.user` 或 Catalog 权限校验；同文件 del_post(L277) 有该归属校验，editPostAJAX 模板 templates/wiki/editPostAJAX.html:11-14 也用 {% ifequal user post.user %} 判断“是否显示编辑按钮”，说明服务端确实遗漏。任意登录用户可篡改他人（含管理员）帖子内容，IDOR 成立。两点更正：(1) PoC 中的 URL `/wiki/editPostAJAX/1/` 我实测返回 404，正确路由是 app/wiki/urls.py:54 的 `^post/(?P<postID>\\d+)/editAJAX/$`（即 /wiki/post/1/editAJAX/），finding 已注明“以 urls.py 为准”，不推翻结论但 PoC 需修正；(2) 二次存储型 XSS 依赖 post.markup=markdown 时 Markdown(safe_mode='escape')，属次要影响，不宜作为主要依据。",
+      "evidence": [
+        {
+          "path": "app/wiki/views.py",
+          "line": 451,
+          "end_line": 451,
+          "quote": "    post = get_object_or_404(Post, pk = postID)"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 459,
+          "end_line": 459,
+          "quote": "    post.body = post_body"
+        },
+        {
+          "path": "app/wiki/urls.py",
+          "line": 54,
+          "end_line": 54,
+          "quote": "    url(r'^post/(?P<postID>\\d+)/editAJAX/$', 'editPostAJAX', name='editPostAJAX'),"
+        }
+      ]
+    }
+  ],
+  "finding_counts": {
+    "total": 4,
+    "by_severity": {
+      "medium": 2,
+      "high": 2
+    },
+    "by_verdict": {
+      "confirmed": 3,
+      "unreviewed": 1
+    }
+  }
+}

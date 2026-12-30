@@ -546,13 +546,14 @@ class SecurityTools:
         
         matches = []
         import glob as glob_mod
+        import os as _os
         repo = str(self.config.repo)
-        files = glob_mod.glob(os.path.join(repo, rule["file_glob"]), recursive=True)
+        files = glob_mod.glob(_os.path.join(repo, rule["file_glob"]), recursive=True)
         
         for fp in files:
             try:
                 text = Path(fp).read_text(encoding="utf-8", errors="replace")
-                rel = os.path.relpath(fp, repo)
+                rel = _os.path.relpath(fp, repo)
                 for i, line in enumerate(text.split("\n"), 1):
                     if pattern.search(line):
                         if exclude and exclude.search(line):

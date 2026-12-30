@@ -1,0 +1,276 @@
+[
+  {
+    "title": "密码重置/注册页 403 响应中未转义反射 URL 参数（反射型 XSS）",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+    "cvss_explaining": "",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "None — 无需任何身份认证",
+      "UI": "Required — 需要受害者主动操作（如点击链接、访问页面）",
+      "S": "Changed — 漏洞可影响其他组件（如沙箱逃逸）",
+      "C": "Low — 有限信息泄露",
+      "I": "Low — 数据可被部分修改",
+      "A": "None — 不影响可用性"
+    },
+    "severity": "medium",
+    "confidence": "high",
+    "summary": "app/account/views.py 的 password_reset 视图（以及结构相同的 register 视图）在激活 key 不匹配时，直接用 `u'<h1>错误的 Key ： %s </h1>' % key` 拼出 HttpResponseForbidden，未对 key 做任何 HTML 转义。key 来自 URL 正则 `(?P<key>.+)/$`，攻击者完全可控并会原样出现在响应体中，构成反射型 XSS。由于站点的 Cookie（自定义 session）未设置 HttpOnly 或即使设置了也仍可通过 document.cookie 之外的同源 XHR 读取 CSRF token / 以受害者身份执行操作，攻击者可窃取会话并接管账号。",
+    "source": "URL 路径参数 key（account/urls.py: `url(r'^password/reset/(?P<key>.+)/$', 'password_reset')`）",
+    "sink": "app/account/views.py:208 `return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)`（同样问题见 app/account/views.py:102 的 register 视图）",
+    "preconditions": "无需登录；受害者需点击攻击者构造的链接",
+    "impact": "在站点源下执行任意 JavaScript：窃取/冒用受害者会话（以受害者身份发帖、删帖、修改资料），或结合 CSRF 保护缺失执行越权操作",
+    "remediation": "对回显内容做 HTML 转义（django.utils.html.escape(key)），或直接渲染静态模板不再回显用户输入；同时把 `(?P<key>.+)` 收紧为 `(?P<key>[0-9a-f]{40})` 的正则，避免任意字符进入视图。",
+    "evidence": [
+      {
+        "path": "app/account/views.py",
+        "line": 205,
+        "end_line": 208,
+        "quote": "    try:\n        register = Register.objects.get(activation_key=key)\n    except Register.DoesNotExist:\n        return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)"
+      },
+      {
+        "path": "app/account/urls.py",
+        "line": 13,
+        "end_line": 13,
+        "quote": "    url(r'^password/reset/(?P<key>.+)/$', 'password_reset', name='password_reset'),"
+      },
+      {
+        "path": "app/account/views.py",
+        "line": 101,
+        "end_line": 102,
+        "quote": "    except Register.DoesNotExist:\n        return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)"
+      }
+    ],
+    "poc": "## PoC（无需登录）\n\n1) 直接访问带 HTML 的 key：\n\n```bash\ncurl -i 'http://192.168.229.128:8001/account/password/reset/%3Cimg%20src=x%20onerror=alert(document.cookie)%3E/'\n```\n\n实际响应：\n\n```\nHTTP/1.1 403 Forbidden\nContent-Type: text/html; charset=utf-8\n\n<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>\n```\n\n2) 浏览器验证：访问\n\n```\nhttp://192.168.229.128:8001/account/password/reset/<img src=x onerror=alert(document.cookie)>/\n```\n\n浏览器对该 URL 自动进行百分号编码后，`img` 标签被 HTML 解析，`onerror` 触发 `alert(document.cookie)`，弹出会话 Cookie。\n\n3) 利用方式：把上述 URL 短链化后发给任意用户（包括管理员），点击即执行脚本，可窃取 sessionid 并以受害者身份操作站点。",
+    "verification": {
+      "status": "verified",
+      "method": "http_probe（只读 GET）",
+      "observed": "GET /account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/ 返回 HTTP 403，响应体为 `<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>`，可见 URL 路径参数未经 HTML 转义就被原样输出到响应体中，可触发 onerror 事件。",
+      "screenshot": "reports/evidence/xss-password-reset-403.png",
+      "screenshot_caption": "403 响应页中原样回显 <img src=x onerror=alert(1)>，构成反射型 XSS"
+    },
+    "dynamic_evidence": "http_probe GET /account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/ -> 403, content-type: text/html; charset=utf-8, body: <h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>",
+    "id": "F-001",
+    "cvss_score": 6.0,
+    "review": {
+      "verdict": "confirmed",
+      "reason": "独立核实：app/account/views.py:202-208 的 password_reset 在 Register.DoesNotExist 时直接返回 `u'<h1>错误的 Key ： %s </h1>' % key`，key 来自 urls.py:13 的 `(?P<key>.+)/$` 正则，完全可控且不匹配哈希格式（任意字符均可）。我自行发起只读 http_probe，GET /account/password/reset/%3Cimg%20src=x%20onerror=alert(1)%3E/ 返回 403，Content-Type: text/html，响应体原样为 `<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>`，未被转义，HTML 标签会被解析，反射型 XSS 成立（无 HttpOnly 不属于必要条件，XSS 本身已确认）。register 视图 L102 同样问题。严重度 medium/置信度 high 描述与代码相符。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 208,
+          "end_line": 208,
+          "quote": "        return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)"
+        },
+        {
+          "path": "app/account/urls.py",
+          "line": 13,
+          "end_line": 13,
+          "quote": "    url(r'^password/reset/(?P<key>.+)/$', 'password_reset', name='password_reset'),"
+        }
+      ]
+    }
+  },
+  {
+    "category": "access_control",
+    "confidence": "high",
+    "cwe": "CWE-639",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "Low — 需要普通用户权限",
+      "UI": "None — 无需用户参与",
+      "S": "Changed — 漏洞可影响其他组件（如沙箱逃逸）",
+      "C": "Low — 有限信息泄露",
+      "I": "High — 数据可被完全篡改",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:H/A:N",
+    "evidence": [
+      {
+        "path": "app/wiki/views.py",
+        "line": 451,
+        "end_line": 451,
+        "quote": "    post = get_object_or_404(Post, pk = postID)"
+      },
+      {
+        "path": "app/wiki/views.py",
+        "line": 456,
+        "end_line": 460,
+        "quote": "    post_body = request.POST.get('body', None)\n    if not post_body:\n        return HttpResponse(u'error: No contents found!')\n    post.body = post_body\n    post.save()"
+      },
+      {
+        "path": "app/wiki/views.py",
+        "line": 274,
+        "end_line": 278,
+        "quote": "    post = get_object_or_404 (Post, pk=id)\n    t_id = post.topic.id\n\n    if post.user != request.user:\n        return HttpResponseForbidden('<h1>您没有这个权限！</h1>')"
+      }
+    ],
+    "impact": "任意登录用户可篡改任意用户（含管理员）的帖子正文，植入恶意 HTML/脚本（body_html 经 |safe 渲染，可进一步导致存储型 XSS），并可 GET 读取任意帖子内容。",
+    "poc": "## 前置条件\n- 普通登录账号 `<USER>/<PASSWORD>`（已登录，带 sessionid Cookie）\n- 目标帖子 ID（自增整数，可从 `/wiki/post/<ID>/` 获得）\n\n## PoC\n\n1) 确认目标帖子属于其他用户：\n```bash\ncurl -s 'http://192.168.229.128:8001/wiki/post/1/'\n```\n\n2) 以普通用户身份覆写他人帖子：\n```bash\ncurl -i -X POST 'http://192.168.229.128:8001/wiki/editPostAJAX/1/' \\\n  -H 'Cookie: sessionid=<SESSION_ID>' \\\n  --data-urlencode 'body=<h3>hacked</h3><script>alert(document.cookie)</script>'\n```\n（具体路由以 `app/wiki/urls.py` 中 editPostAJAX 的映射为准）\n\n预期：无 403，帖子正文被改写；再访问 `/wiki/post/1/` 时正文变为注入内容。\n\n3) GET 模式也可读取任意帖子对象：\n```bash\ncurl -s 'http://192.168.229.128:8001/wiki/editPostAJAX/1/' -H 'Cookie: sessionid=<SESSION_ID>'\n```",
+    "preconditions": "需要普通登录用户（视图只有 @login_required）即可，目标帖子 ID 为自增整数可直接枚举",
+    "remediation": "保存前增加归属校验，与 del_post 保持一致：`if post.user != request.user: return HttpResponseForbidden(...)`；并校验 `post.topic.catalog.has_access(request.user)`；GET 分支只允许回显本人帖子。",
+    "severity": "high",
+    "sink": "app/wiki/views.py:456-460 —— 无任何归属校验的 `post.body = post_body; post.save()`",
+    "source": "URL 路径参数 postID（自增整数）与 POST 参数 body",
+    "summary": "app/wiki/views.py 的 editPostAJAX 仅有 @login_required，未校验 `post.user != request.user`。同文件的 del_post(L277)、edit_topic(L217)、manage_topic(L242) 都做了归属校验，可见这是遗漏。任意登录用户枚举 postID 后用 POST 直接覆写他人帖子 body（后续 body_html 经 `|safe` 渲染），也可用 GET 读取任意帖子。属 IDOR/水平越权（CWE-639）。",
+    "title": "editPostAJAX 缺少所有权校验（IDOR）：任意登录用户可篡改他人帖子",
+    "verification": {
+      "method": "code_review",
+      "observed": "仅完成代码核对：app/wiki/views.py:447-467 仅有 @login_required，函数体内无 `post.user != request.user` 校验；对照同文件 L277（del_post）、L217（edit_topic）、L242（manage_topic）均有该校验。未向在线目标发写请求（工具仅允许只读 GET，且会篡改真实数据）。",
+      "screenshot": "reports/evidence/code-editPostAJAX-no-ownership.png",
+      "screenshot_caption": "app/wiki/views.py:449-460 展示 editPostAJAX 缺失归属校验的代码证据",
+      "status": "partially_verified"
+    },
+    "id": "F-002",
+    "dynamic_evidence": "",
+    "cvss_score": 8.5,
+    "review": {
+      "verdict": "confirmed",
+      "reason": "独立复核代码：app/wiki/views.py:447-467 的 editPostAJAX 仅有 @login_required，函数体内 `post = get_object_or_404(Post, pk = postID)` 后直接从 request.POST 取 body 并 `post.body = post_body; post.save()`，全程没有 `post.user != request.user` 或 Catalog 权限校验；同文件 del_post(L277) 有该归属校验，editPostAJAX 模板 templates/wiki/editPostAJAX.html:11-14 也用 {% ifequal user post.user %} 判断“是否显示编辑按钮”，说明服务端确实遗漏。任意登录用户可篡改他人（含管理员）帖子内容，IDOR 成立。两点更正：(1) PoC 中的 URL `/wiki/editPostAJAX/1/` 我实测返回 404，正确路由是 app/wiki/urls.py:54 的 `^post/(?P<postID>\\d+)/editAJAX/$`（即 /wiki/post/1/editAJAX/），finding 已注明“以 urls.py 为准”，不推翻结论但 PoC 需修正；(2) 二次存储型 XSS 依赖 post.markup=markdown 时 Markdown(safe_mode='escape')，属次要影响，不宜作为主要依据。",
+      "evidence": [
+        {
+          "path": "app/wiki/views.py",
+          "line": 451,
+          "end_line": 451,
+          "quote": "    post = get_object_or_404(Post, pk = postID)"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 459,
+          "end_line": 459,
+          "quote": "    post.body = post_body"
+        },
+        {
+          "path": "app/wiki/urls.py",
+          "line": 54,
+          "end_line": 54,
+          "quote": "    url(r'^post/(?P<postID>\\d+)/editAJAX/$', 'editPostAJAX', name='editPostAJAX'),"
+        }
+      ]
+    }
+  },
+  {
+    "category": "open_redirect",
+    "confidence": "high",
+    "cwe": "CWE-601",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "None — 无需任何身份认证",
+      "UI": "Required — 需要受害者主动操作（如点击链接、访问页面）",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "None — 不影响机密性",
+      "I": "Low — 数据可被部分修改",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N",
+    "evidence": [
+      {
+        "path": "app/account/views.py",
+        "line": 55,
+        "end_line": 60,
+        "quote": "def logout(request):\n    #from django.contrib.auth import logout\n    from account import logout\n    previous_url = request.GET.get('next')\n    logout(request)\n    return HttpResponseRedirect(previous_url or '/')"
+      }
+    ],
+    "impact": "攻击者可构造 `http://站点/account/logout/?next=http://evil.example.com/` 的链接（域名看起来可信），诱导用户点击后跳转至钓鱼站点；也可被用作绕过前端 URL 白名单的跳板。",
+    "poc": "## PoC（无需登录）\n\n```bash\ncurl -i 'http://192.168.229.128:8001/account/logout/?next=http://evil.example.com/'\n```\n\n实际响应：\n```\nHTTP/1.1 302 Found\nLocation: http://evil.example.com/\n```\n\n在浏览器中访问该链接，会被直接跳转至攻击者控制的站点。",
+    "preconditions": "无（视图无任何认证装饰器，匿名可访问）",
+    "remediation": "重定向前校验目标是否同源：使用 django.utils.http.is_valid_path() 或将 next 限制为以 '/' 开头的相对路径，否则回退到 '/'（如 `urlparse(next).netloc == ''` 才跳转）。同时避免直接把用户输入作为 Location 头的全量值。",
+    "severity": "medium",
+    "sink": "app/account/views.py:58-60 `previous_url = request.GET.get('next')` → `HttpResponseRedirect(previous_url or '/')`",
+    "source": "GET 参数 next（任意 URL）",
+    "summary": "app/account/views.py 的 logout 视图直接把 `request.GET['next']` 传给 HttpResponseRedirect，未做同源/白名单校验，构成任意 URL 开放重定向（CWE-601）。该链接使用可信站点域名，非常容易被用于钓鱼/令牌窃取。",
+    "title": "logout 视图 next 参数未校验导致任意 URL 开放重定向",
+    "verification": {
+      "method": "http_probe（只读 GET）",
+      "observed": "GET /account/logout/?next=http://evil.example.com/ 返回 302，Location 头为 http://evil.example.com/，确认任意外部 URL 可控。",
+      "screenshot": "reports/evidence/open-redirect-logout.png",
+      "screenshot_caption": "http_probe 返回 302 Location: http://evil.example.com/ 的重定向证据",
+      "status": "verified"
+    },
+    "dynamic_evidence": "http_probe GET /account/logout/?next=http://evil.example.com/ -> 302, location: http://evil.example.com/",
+    "id": "F-003",
+    "cvss_score": 4.2,
+    "review": {
+      "verdict": "confirmed",
+      "reason": "独立复核：app/account/views.py:55-60 的 logout 中 `@login_required` 被注释掉，`previous_url = request.GET.get('next')` 未经任何同源判定就传入 `HttpResponseRedirect(previous_url or '/')`，该 Django 版本（defaults.urls 风格，应为 1.3/1.4）的 HttpResponseRedirect 不做 host 白名单。我自行发起的只读 http_probe：GET /account/logout/?next=http://evil.example.com/ 返回 302 且 Location: http://evil.example.com/，动态确认外部任意 URL 可控。影响为钓鱼/跳板，severity medium 略偏高但可接受，根因与描述一致。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 58,
+          "end_line": 58,
+          "quote": "    previous_url = request.GET.get('next')"
+        },
+        {
+          "path": "app/account/views.py",
+          "line": 60,
+          "end_line": 60,
+          "quote": "    return HttpResponseRedirect(previous_url or '/')"
+        }
+      ]
+    }
+  },
+  {
+    "category": "access_control",
+    "confidence": "medium",
+    "cwe": "CWE-639",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "None — 无需任何身份认证",
+      "UI": "None — 无需用户参与",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "High — 大量敏感数据泄露",
+      "I": "None — 不影响完整性",
+      "A": "None — 不影响可用性"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "evidence": [
+      {
+        "path": "app/ydata/views.py",
+        "line": 117,
+        "end_line": 122,
+        "quote": "def download_attachment(request, id):\n\n    a = get_object_or_404(Attachment,pk=id)\n\n    a.dtimes += 1\n    a.save()"
+      },
+      {
+        "path": "app/ydata/models.py",
+        "line": 91,
+        "end_line": 91,
+        "quote": "    def has_access(self, user):"
+      },
+      {
+        "path": "app/ydata/models.py",
+        "line": 91,
+        "end_line": 98,
+        "quote": "    def has_access(self, user):\n        ''' 判断用户是否有权限，如果一个 Catalog 还未指定用户组，所有用户都有权限 '''\n        if self.groups.count() > 0:\n            if user.is_authenticated():\n                try:\n                    self.groups.get(user__pk=user.id)\n                except Group.DoesNotExist:\n                    return False"
+      }
+    ],
+    "impact": "未授权访问任意用户上传的附件（可能包含仅限特定用户组目录下的私有文件），泄露文件内容与文件名；同时每个匿名请求都会递增 dtimes 计数，可被用来抹黑/污染统计数据。",
+    "poc": "## PoC（无需登录）\n\n```bash\nfor i in $(seq 1 50); do\n  curl -s -o /tmp/att_$i -D - \"http://192.168.229.128:8001/ydata/attachment/$i/download/\" | head -3\ndone\n```\n\n对存在附件的 ID（可从 `/ydata/attachment/1/` 页面或帖子中的 `[A:ID]` 引用获取），将直接返回 HTTP 200 与文件内容，并带 `Content-Disposition: attachment; filename=...`；同时数据库中 `Attachment.dtimes` 递增。\n\n预期：未登录即可下载任意用户上传的附件（包括位于限制用户组 Catalog 下主题的附件）。",
+    "preconditions": "无（无需登录）；需要知道/枚举附件自增 ID",
+    "remediation": "为 download_attachment 添加 @login_required，并在视图内校验 `a.topic.catalog.has_access(request.user)`（现有 Catalog.has_access 未被调用）；对私有目录附件再叠加 owner 校验。",
+    "severity": "high",
+    "sink": "app/ydata/views.py:117-127 —— 无任何认证/授权校验的 `get_object_or_404(Attachment, pk=id)` + `open(a.get_absolute_path())` 读取返回",
+    "source": "URL 路径参数 id（自增整数）",
+    "summary": "app/ydata/views.py 的 download_attachment 视图没有 @login_required，也没有调用 Catalog.has_access() 校验附件所属主题目录的访问权限，直接按自增 id 取出 Attachment 并把磁盘文件内容回给任意匿名请求；同时它还会修改状态（dtimes += 1 并 save）。而同文件的 upload_single_file、remove_attachment 都有 @login_required，可见是遗漏。这是未授权的对象访问（IDOR/缺失授权）。",
+    "title": "download_attachment 无认证与权限校验：匿名用户可枚举 ID 下载任意附件",
+    "verification": {
+      "method": "code_review（动态探测被工具限制拦截）",
+      "observed": "仅完成代码核对：app/ydata/views.py:117 的 download_attachment 定义前无 @login_required（对比 L31 upload_single_file、L109 remove_attachment 均有）；函数体未调用 has_access。尝试用 http_probe GET /ydata/attachment/1/download/ 时工具返回拒绝（命中状态变更保护规则，因该 GET 会修改 dtimes），故未实际下载文件，未编造响应。",
+      "screenshot": "reports/evidence/code-download_attachment-no-auth.png",
+      "screenshot_caption": "app/ydata/views.py:117-127 无认证装饰器与权限校验的下载接口代码",
+      "status": "partially_verified"
+    },
+    "id": "F-004",
+    "dynamic_evidence": "",
+    "cvss_score": 7.5,
+    "review": {
+      "verdict": "unreviewed",
+      "reason": "Reviewer did not cover this finding",
+      "evidence": []
+    }
+  }
+]

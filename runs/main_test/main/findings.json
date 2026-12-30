@@ -1,0 +1,48 @@
+[
+  {
+    "category": "injection",
+    "confidence": "medium",
+    "cwe": "CWE-78",
+    "cvss_explanations": {
+      "AV": "Network — 攻击者可通过网络远程利用",
+      "AC": "Low — 无需特殊条件即可利用",
+      "PR": "High — 需要管理员/特权账户",
+      "UI": "None — 无需用户参与",
+      "S": "Unchanged — 漏洞只影响自身组件",
+      "C": "None — 不影响机密性",
+      "I": "Low — 数据可被部分修改",
+      "A": "High — 服务完全不可用"
+    },
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:L/A:H",
+    "evidence": [
+      {
+        "path": "app/admin/views.py",
+        "line": 357,
+        "end_line": 363,
+        "quote": "# 重启 fastcgi , 先随便选个高级点的权限\n@permission_required('ydata.delete_catalog')\ndef reboot(request):\n\n    import os\n    user=os.popen('whoami').read().strip()\n    os.system('killall -u %s' % user)"
+      }
+    ],
+    "impact": "持有该后台权限的用户（或被 CSRF 诱使的管理员）可触发服务端 shell 执行，并直接杀死 web 进程导致整站不可用（DoS）。",
+    "poc": "静态分析 PoC（未实际触发破坏性命令）：\n\n1. 以拥有 `ydata.delete_catalog` 权限的管理员账号登录后，浏览器访问：\n```\nGET /admin/reboot/ HTTP/1.1\nHost: 192.168.229.128:8001\n```\n2. 视图会执行 `user=os.popen('whoami').read().strip()` 与 `os.system('killall -u %s' % user)`，预期效果：站点返回 502/连接被拒（web 进程被杀）。\n3. CSRF 面：该视图无 @require_POST、无 csrf token 校验，可用 `<img src=\"http://192.168.229.128:8001/admin/reboot/\">` 诱使管理员触发。\n\n注意：自动探针拒绝探测该路径（命中状态变更保护规则），故未做动态验证。",
+    "preconditions": "需要持有 ydata.delete_catalog 权限（admin 后台权限）的账号，或诱使此类管理员发起 GET 请求。",
+    "remediation": "删除该视图或改为受控的进程管理接口（如通过 supervisord/systemctl / fastcgi 管理端口）；禁止把环境数据格式化拼接到 shell 命令；使用白名单校验用户名；加上 @require_POST + CSRF 校验，且不要用 killall -u。",
+    "severity": "medium",
+    "sink": "app/admin/views.py:363 os.system('killall -u %s' % user)",
+    "source": "os.popen('whoami') 的环境输出（运行用户/容器内可被影响），以及不带 CSRF 校验的 HTTP 请求触发",
+    "summary": "app/admin/views.py 的 reboot 视图在 shell 中执行 'killall -u %s' % user，其中 user 来自 os.popen('whoami')。该视图仅用 @permission_required('ydata.delete_catalog') 校验（源码注释自认是“先随便选个高级点的权限”），且无 CSRF / 方法限制，一次 GET 就会触发。危险点有二：(1) 以字符串格式化拼装 shell 命令交给 os.system（CWE-78）；（2）killall -u <user> 无差别杀死该用户全部进程（含 web），是破坏性 DoS。",
+    "title": "admin reboot 视图以 os.system 拼接环境数据执行 killall（shell 命令拼接 + 无 CSRF 的破坏性 DoS）",
+    "verification": {
+      "method": "code_review（http_probe 被工具的状态变更保护拒绝，未执行破坏性命令）",
+      "observed": "未执行：killall 会破坏测试环境。静态核对 app/admin/views.py:358-365：无 @require_POST、无 CSRF 校验，仅 @permission_required('ydata.delete_catalog')；L362 os.popen('whoami')，L363 os.system('killall -u %s' % user)。尝试 http_probe HEAD /admin/reboot/ 返回：“路径命中状态变更保护规则（/admin/reboot(?:/|$)）…自动探测被拒绝”，无法获得动态状态码。",
+      "status": "partially_verified"
+    },
+    "id": "F-001",
+    "dynamic_evidence": "",
+    "cvss_score": 5.5,
+    "review": {
+      "verdict": "unreviewed",
+      "reason": "Reviewer did not cover this finding",
+      "evidence": []
+    }
+  }
+]

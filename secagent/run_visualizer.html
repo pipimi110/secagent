@@ -240,6 +240,17 @@ select:hover { border-color: #475569; }
   border-radius: var(--radius);
   background: linear-gradient(180deg, var(--phase-bg), #1a2537 78%);
 }
+.phase-report-link {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--blue);
+  text-decoration: none;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+}
+.phase-report-link:hover { background: rgba(59,130,246,0.15); }
 .phase-head {
   display: flex;
   align-items: center;
@@ -2036,6 +2047,14 @@ select:hover { border-color: #475569; }
         }).join('') +
       '</div>' +
       '<div class="phase-range">' + esc(range) + '</div>' +
+      (function() {
+        // Link to stage report if available
+        var roleMap = {'stage1_profile':'stage1_report.md','stage2_scan':'stage2_report.md',
+                       'stage3_analyze':'stage3_report.md','stage4_validate':'stage4_report.md'};
+        var rpt = roleMap[phase.role];
+        if (rpt) return '<a class="phase-report-link" href="' + rpt + '" target="_blank">📄 Stage Report</a>';
+        return '';
+      })() +
       '</div>';
   }
 
