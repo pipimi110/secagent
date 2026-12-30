@@ -81,22 +81,20 @@ secagent run --mode unified --repo ./ylinux_old --live-url http://target:8001
 |------|------|:--------:|:----:|---------|
 | Main (80轮) | AST + LLM | 15 | ~8min | [`runs/final_main_80/main/`](runs/final_main_80/main/) |
 | Biz (OWASP) | Checklist + LLM | 14 | ~17min | [`runs/test_biz/biz/`](runs/test_biz/biz/) |
-| 合并 | Main + Biz | **26** | — | [`runs/final/findings.json`](runs/final/findings.json) |
+| 合并 | Main + Biz | **26** | — | [`reports/findings.json`](reports/findings.json) |
 
 ### 4. 人类可读的分析报告
 
 | 报告 | 路径 |
 |------|------|
-| Main 报告 | [`runs/final_main_80/main/report.md`](runs/final_main_80/main/report.md) |
-| Biz 报告 | [`runs/test_biz/biz/report.md`](runs/test_biz/biz/report.md) |
-| Biz Stage 1 项目画像 | [`runs/test_biz/biz/stage1_report.md`](runs/test_biz/biz/stage1_report.md) |
-| Biz Stage 2 OWASP Checklist | [`runs/test_biz/biz/stage2_report.md`](runs/test_biz/biz/stage2_report.md) |
-| Biz Stage 3 验证结果 | [`runs/test_biz/biz/stage3_report.md`](runs/test_biz/biz/stage3_report.md) |
-| Biz Stage 4 动态验证 | [`runs/test_biz/biz/stage4_report.md`](runs/test_biz/biz/stage4_report.md) |
-| Main Dashboard | [`runs/final_main_80/main/dashboard.html`](runs/final_main_80/main/dashboard.html) |
-| Biz Dashboard | [`runs/test_biz/biz/dashboard.html`](runs/test_biz/biz/dashboard.html) |
-| Main 运行可视化 | [`runs/final_main_80/main/run_visualizer.html`](runs/final_main_80/main/run_visualizer.html) |
-| Biz 运行可视化 | [`runs/test_biz/biz/run_visualizer.html`](runs/test_biz/biz/run_visualizer.html) |
+| Main 报告 | [`reports/report_main.md`](reports/report_main.md) |
+| Biz 报告 | [`reports/report_biz.md`](reports/report_biz.md) |
+| Biz Stage 1 项目画像 | [`reports/stage1_report.md`](reports/stage1_report.md) |
+| Biz Stage 2 OWASP Checklist | [`reports/stage2_report.md`](reports/stage2_report.md) |
+| Biz Stage 3 验证结果 | [`reports/stage3_report.md`](reports/stage3_report.md) |
+| Biz Stage 4 动态验证 | [`reports/stage4_report.md`](reports/stage4_report.md) |
+| 漏洞看板 | [`reports/dashboard.html`](reports/dashboard.html) |
+| 合并 Findings | [`reports/findings.json`](reports/findings.json) |
 
 ### 5. 设计思路文档
 

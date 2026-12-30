@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import html
 import json
 import sys
 from pathlib import Path
@@ -63,6 +64,9 @@ def embed_image(img_path: str, base_dir: Path) -> str | None:
 def generate_dashboard(findings: List[Dict], output: str, embed: bool = False, 
                        findings_path: str = "") -> str:
     base_dir = Path(findings_path).parent if findings_path else Path(".")
+    
+    # HTML escape helper (avoid name collision with local variables)
+    _esc = html.escape
     
     # Stats
     sev_counts = {}
@@ -119,24 +123,25 @@ def generate_dashboard(findings: List[Dict], output: str, embed: bool = False,
             else:
                 screenshot_html = f'<div class="screenshot"><img src="{screenshot}" alt="{screenshot_caption or fid}" onerror="this.parentElement.innerHTML=\'<p class=missing>📷 Screenshot not found: {screenshot}</p>\'"><p>{screenshot_caption or "PoC Screenshot"}</p></div>'
         
+        # Escape all user-generated content to prevent XSS in dashboard
         card = f"""
-        <div class="card" data-severity="{sev}" data-category="{cat}" data-status="{ver_status}">
+        <div class="card" data-severity="{_esc(sev)}" data-category="{_esc(cat)}" data-status="{_esc(ver_status)}">
           <div class="card-header">
-            <span class="fid">{fid}</span>
-            <span class="severity-badge" style="background:{sev_color}">{sev.upper()}{f' ({cvss_score})' if cvss_score is not None else ''}</span>
-            <span class="status-badge" style="background:{badge_color}">{badge_label}</span>
-            <span class="category-tag">{cat}</span>
+            <span class="fid">{_esc(fid)}</span>
+            <span class="severity-badge" style="background:{sev_color}">{_esc(sev.upper())}{f' ({cvss_score})' if cvss_score is not None else ''}</span>
+            <span class="status-badge" style="background:{badge_color}">{_esc(badge_label)}</span>
+            <span class="category-tag">{_esc(cat)}</span>
           </div>
-          <h3>{title}</h3>
-          <p class="summary">{summary}</p>
-          {f'''<div class="detail cvss-block"><strong>CVSS 3.1: {cvss_score}/10.0</strong> <code>{cvss_vector}</code>
-            <table class="cvss-table">{''.join(f"<tr><td><b>{k}</b></td><td>{v}</td></tr>" for k,v in cvss_explanations.items()) if cvss_explanations else ''}</table>
+          <h3>{_esc(title)}</h3>
+          <p class="summary">{_esc(summary)}</p>
+          {f'''<div class="detail cvss-block"><strong>CVSS 3.1: {cvss_score}/10.0</strong> <code>{_esc(cvss_vector)}</code>
+            <table class="cvss-table">{''.join(f"<tr><td><b>{_esc(k)}</b></td><td>{_esc(v)}</td></tr>" for k,v in cvss_explanations.items()) if cvss_explanations else ''}</table>
           </div>''' if cvss_vector else ''}
-          {f'<div class="detail"><strong>Impact:</strong> {impact}</div>' if impact else ''}
-          {f'<div class="detail"><strong>PoC:</strong><pre>{poc}</pre></div>' if poc else ''}
-          {f'<div class="detail"><strong>Verification:</strong> [{ver_method}] {ver_observed}</div>' if ver_observed else ''}
+          {f'<div class="detail"><strong>Impact:</strong> {_esc(impact)}</div>' if impact else ''}
+          {f'<div class="detail"><strong>PoC:</strong><pre>{_esc(poc)}</pre></div>' if poc else ''}
+          {f'<div class="detail"><strong>Verification:</strong> [{_esc(ver_method)}] {_esc(ver_observed)}</div>' if ver_observed else ''}
           {screenshot_html}
-          {f'<div class="detail remediation"><strong>Remediation:</strong> {remediation}</div>' if remediation else ''}
+          {f'<div class="detail remediation"><strong>Remediation:</strong> {_esc(remediation)}</div>' if remediation else ''}
         </div>"""
         cards_html.append(card)
     
@@ -158,7 +163,7 @@ def generate_dashboard(findings: List[Dict], output: str, embed: bool = False,
         pct = round(st_count / total * 100) if total else 0
         status_items += f'<div class="status-item"><span style="color:{color}">●</span> {label}: {st_count} ({pct}%)</div>'
     
-    html = f"""<!DOCTYPE html>
+    output_html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -275,7 +280,7 @@ function filterCards(filter) {{
 </body>
 </html>"""
     
-    Path(output).write_text(html, encoding="utf-8")
+    Path(output).write_text(output_html, encoding="utf-8")
     return output
 
 

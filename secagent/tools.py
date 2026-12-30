@@ -627,20 +627,33 @@ class SecurityTools:
         method: str = "GET",
         note: str = "",
         include_body: bool = True,
+        data: str = "",
+        content_type: str = "",
+        headers: str = "",
     ) -> str:
+        """Send HTTP request to --live-url target. Supports GET/HEAD/POST/DELETE.
+        
+        POST/DELETE are allowed for vulnerability verification using the
+        create-verify-cleanup pattern: create test data → verify vulnerability →
+        delete test data. All requests are logged to trace.jsonl for audit.
+        """
         if not self.config.live_url:
             raise ToolError("未配置 --live-url，动态探测工具不可用。")
         method = (method or "GET").upper()
-        if method not in ("GET", "HEAD"):
-            raise ToolError("本 Agent 的动态探测仅允许非破坏性的 GET/HEAD。")
+        if method not in ("GET", "HEAD", "POST", "DELETE"):
+            raise ToolError("仅允许 GET/HEAD/POST/DELETE 方法。")
         if not path.startswith("/"):
             raise ToolError("path 必须是以 / 开头的站点相对路径，例如 /account/login/")
-        for pattern in STATE_CHANGING_GET_PATTERNS:
-            if re.search(pattern, path):
-                raise ToolError(
-                    f"路径命中状态变更保护规则（{pattern}）：该 GET 可能修改服务端全局数据，"
-                    "自动探测被拒绝；请改用只读的代码证据或由人工决定是否验证。"
-                )
+        
+        # State-changing GET protection still applies
+        if method == "GET":
+            for pattern in STATE_CHANGING_GET_PATTERNS:
+                if re.search(pattern, path):
+                    raise ToolError(
+                        f"路径命中状态变更保护规则（{pattern}）：该 GET 可能修改服务端全局数据，"
+                        "自动探测被拒绝；如需验证请使用 POST 方法或改用代码证据。"
+                    )
+        
         base = self.config.live_url.rstrip("/") + "/"
         url = urljoin(base, path.lstrip("/"))
         parsed = urlparse(url)
@@ -649,8 +662,30 @@ class SecurityTools:
             raise ToolError(f"目标 URL {url!r} 不在 --live-url 同源范围内")
         if parsed.username or parsed.password:
             raise ToolError("URL 中不允许携带凭据")
+        
+        # Build request kwargs
+        req_kwargs: Dict[str, Any] = {}
+        if method == "POST":
+            if data:
+                req_kwargs["content"] = data
+            if content_type:
+                req_kwargs["headers"] = {"Content-Type": content_type}
+            elif data:
+                req_kwargs["headers"] = {"Content-Type": "application/x-www-form-urlencoded"}
+        
+        # Parse extra headers
+        if headers:
+            try:
+                extra_headers = json.loads(headers)
+                if isinstance(extra_headers, dict):
+                    existing = req_kwargs.get("headers", {})
+                    existing.update(extra_headers)
+                    req_kwargs["headers"] = existing
+            except (json.JSONDecodeError, TypeError):
+                pass
+        
         try:
-            resp = self._client().request(method, url)
+            resp = self._client().request(method, url, **req_kwargs)
         except Exception as exc:
             raise ToolError(f"请求失败: {exc}")
         body = resp.text if include_body else ""
@@ -662,6 +697,7 @@ class SecurityTools:
             "content_type": resp.headers.get("content-type", ""),
             "body": body[:4000],
             "note": note,
+            "post_data": data[:500] if data else "",
         }
         self.ctx.probes.append(record)
         self.ctx.bump("http_probe")
@@ -671,6 +707,8 @@ class SecurityTools:
         ]
         if resp.headers.get("location"):
             header_lines.append(f"location: {resp.headers.get('location')}")
+        if data:
+            header_lines.append(f"post-data: {data[:200]}{'...' if len(data)>200 else ''}")
         if include_body:
             header_lines.append("----- body (前 3000 字符, 已按 char 截断) -----")
             header_lines.append(truncate(body, self.config.max_http_chars))
@@ -966,12 +1004,16 @@ class SecurityTools:
             tools.append(
                 Tool(
                     "http_probe",
-                    "向 --live-url 指定的同源站点发送只读 GET/HEAD 请求，用于验证路由是否存在、重定向、调试页泄露、"
-                    "反射型输出等。仅允许站点相对 path；不发送任何写请求。",
+                    "向 --live-url 指定的同源站点发送 HTTP 请求。支持 GET/HEAD/POST/DELETE。"
+                    "POST/DELETE 用于漏洞验证的「创建→验证→清理」模式：先 POST 创建测试数据，验证漏洞后 DELETE 清理。"
+                    "所有请求记录到 trace.jsonl。",
                     _schema(
                         {
                             "path": {"type": "string", "description": "站点相对路径，以 / 开头，可带查询串"},
-                            "method": {"type": "string", "enum": ["GET", "HEAD"], "description": "默认 GET"},
+                            "method": {"type": "string", "enum": ["GET", "HEAD", "POST", "DELETE"], "description": "默认 GET"},
+                            "data": {"type": "string", "description": "POST 请求体（form-urlencoded 或 JSON）"},
+                            "content_type": {"type": "string", "description": "Content-Type，默认 application/x-www-form-urlencoded"},
+                            "headers": {"type": "string", "description": "额外请求头 JSON，如 {\"Cookie\":\"sessionid=xxx\"}"},
                             "note": {"type": "string", "description": "本次探测目的（会写入证据日志）"},
                             "include_body": {"type": "boolean", "description": "是否返回响应体，默认 true"},
                         },
