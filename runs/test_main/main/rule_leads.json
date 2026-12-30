@@ -1,0 +1,402 @@
+[
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/bbs/topic.html",
+    "line": 23,
+    "snippet": "{{ topic.body_html|safe }}",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/bbs/topic.html",
+    "line": 30,
+    "snippet": "{{ p.body_html|safe }}",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/wiki/editPostAJAX.html",
+    "line": 19,
+    "snippet": "{{ post.body_html|safe }}",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/wiki/post.html",
+    "line": 12,
+    "snippet": "<p>{{ post.body_html|safe }}</p>",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/wiki/replayAJAX.html",
+    "line": 16,
+    "snippet": "{{ post.body_html|safe }}",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/wiki/topic.html",
+    "line": 54,
+    "snippet": "{{ topic.body_html|safe }}",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "django_safe_filter",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "templates/wiki/topic.html",
+    "line": 59,
+    "snippet": "{{ POST_HTML|safe }}",
+    "why": "模板使用了 |safe，若内容可被用户控制且未净化则可能形成 XSS。"
+  },
+  {
+    "rule": "markup_none_bypass",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "app/wiki/views.py",
+    "line": 435,
+    "snippet": "post = Post(topic = topic, user = request.user, user_ip = ip, markup = 'none', body = post_body, parent = parent_post)",
+    "why": "markup='none' 分支可能绕过 Markdown 的 safe_mode 过滤，需检查是否保留原始 HTML。"
+  },
+  {
+    "rule": "markup_none_bypass",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "app/ydata/forms.py",
+    "line": 46,
+    "snippet": "post = Post(topic=self.topic, user=self.user, user_ip=self.ip, markup='none', body=self.cleaned_data['body'])",
+    "why": "markup='none' 分支可能绕过 Markdown 的 safe_mode 过滤，需检查是否保留原始 HTML。"
+  },
+  {
+    "rule": "markup_none_bypass",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "high",
+    "path": "app/ydata/models.py",
+    "line": 258,
+    "snippet": "elif self.markup == 'none':",
+    "why": "markup='none' 分支可能绕过 Markdown 的 safe_mode 过滤，需检查是否保留原始 HTML。"
+  },
+  {
+    "rule": "os_command_execution",
+    "category": "injection",
+    "cwe": "CWE-78",
+    "severity_hint": "high",
+    "path": "app/admin/views.py",
+    "line": 362,
+    "snippet": "user=os.popen('whoami').read().strip()",
+    "why": "调用系统命令；确认命令字符串中是否含外部输入。常量/本地命令不等于命令注入。"
+  },
+  {
+    "rule": "os_command_execution",
+    "category": "injection",
+    "cwe": "CWE-78",
+    "severity_hint": "high",
+    "path": "app/admin/views.py",
+    "line": 363,
+    "snippet": "os.system('killall -u %s' % user)",
+    "why": "调用系统命令；确认命令字符串中是否含外部输入。常量/本地命令不等于命令注入。"
+  },
+  {
+    "rule": "unauthenticated_state_change",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "app/account/views.py",
+    "line": 167,
+    "snippet": "def password_reset_request  @render_to('account/password_reset_request.html')",
+    "why": "视图会修改数据库/状态，但没有 @login_required 或 permission_required；确认是否本应公开（如注册/登录）以及写操作是否可被任意匿名用户触发。"
+  },
+  {
+    "rule": "unauthenticated_state_change",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "app/account/views.py",
+    "line": 202,
+    "snippet": "def password_reset  @render_to('account/password_reset.html')",
+    "why": "视图会修改数据库/状态，但没有 @login_required 或 permission_required；确认是否本应公开（如注册/登录）以及写操作是否可被任意匿名用户触发。"
+  },
+  {
+    "rule": "unauthenticated_state_change",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "app/wiki/views.py",
+    "line": 396,
+    "snippet": "def replayAJAX  @render_to('wiki/replayAJAX.html')",
+    "why": "视图会修改数据库/状态，但没有 @login_required 或 permission_required；确认是否本应公开（如注册/登录）以及写操作是否可被任意匿名用户触发。"
+  },
+  {
+    "rule": "unauthenticated_state_change",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "app/ydata/views.py",
+    "line": 117,
+    "snippet": "def download_attachment",
+    "why": "视图会修改数据库/状态，但没有 @login_required 或 permission_required；确认是否本应公开（如注册/登录）以及写操作是否可被任意匿名用户触发。"
+  },
+  {
+    "rule": "unauthenticated_state_change",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "app/ylab/views.py",
+    "line": 37,
+    "snippet": "def update_post_profile",
+    "why": "视图会修改数据库/状态，但没有 @login_required 或 permission_required；确认是否本应公开（如注册/登录）以及写操作是否可被任意匿名用户触发。"
+  },
+  {
+    "rule": "xmlrpc_authenticated_delete",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "lib/ylinux_xmlrpc.py",
+    "line": 47,
+    "snippet": "def delete_topic",
+    "why": "XML-RPC 删除接口只做身份认证；检查是否缺少对象所有权/管理员权限校验。"
+  },
+  {
+    "rule": "xmlrpc_authenticated_delete",
+    "category": "access_control",
+    "cwe": "CWE-862",
+    "severity_hint": "high",
+    "path": "lib/ylinux_xmlrpc.py",
+    "line": 60,
+    "snippet": "def delete_all_topic",
+    "why": "XML-RPC 删除接口只做身份认证；检查是否缺少对象所有权/管理员权限校验。"
+  },
+  {
+    "rule": "markdown_without_safe_mode",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/ydata/models.py",
+    "line": 198,
+    "snippet": "Markdown(extensions=['fenced_code']).convertFile(input=self.body_path,",
+    "why": "Markdown 转换未指定 safe_mode，原始 HTML 可能被保留；需检查输出是否被渲染为 HTML。"
+  },
+  {
+    "rule": "markdown_without_safe_mode",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/ydata/models.py",
+    "line": 260,
+    "snippet": "self.body_html = Markdown(extensions=['fenced_code']).convert(ylinux_text_filter(self.body))",
+    "why": "Markdown 转换未指定 safe_mode，原始 HTML 可能被保留；需检查输出是否被渲染为 HTML。"
+  },
+  {
+    "rule": "http_response_string_format",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/account/views.py",
+    "line": 102,
+    "snippet": "return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)",
+    "why": "HTTP 响应通过 % 拼接了变量；若变量来自请求则可能反射型 XSS。检查变量来源。"
+  },
+  {
+    "rule": "http_response_string_format",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/account/views.py",
+    "line": 208,
+    "snippet": "return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)",
+    "why": "HTTP 响应通过 % 拼接了变量；若变量来自请求则可能反射型 XSS。检查变量来源。"
+  },
+  {
+    "rule": "http_response_string_format",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/account/views.py",
+    "line": 213,
+    "snippet": "return HttpResponseForbidden(u'<h2>无此 email 注册的用户 ： %s </h2>' % register.email)",
+    "why": "HTTP 响应通过 % 拼接了变量；若变量来自请求则可能反射型 XSS。检查变量来源。"
+  },
+  {
+    "rule": "http_response_string_format",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/admin/views.py",
+    "line": 400,
+    "snippet": "return HttpResponse(\"%s\" % form.errors)",
+    "why": "HTTP 响应通过 % 拼接了变量；若变量来自请求则可能反射型 XSS。检查变量来源。"
+  },
+  {
+    "rule": "http_response_string_format",
+    "category": "xss",
+    "cwe": "CWE-79",
+    "severity_hint": "medium",
+    "path": "app/admin/views.py",
+    "line": 481,
+    "snippet": "return HttpResponse(u'发送邮件成功： %s' % ret)",
+    "why": "HTTP 响应通过 % 拼接了变量；若变量来自请求则可能反射型 XSS。检查变量来源。"
+  },
+  {
+    "rule": "pickle_loads",
+    "category": "deserialization",
+    "cwe": "CWE-502",
+    "severity_hint": "medium",
+    "path": "app/sessions/models.py",
+    "line": 67,
+    "snippet": "return pickle.loads(pickled)",
+    "why": "反序列化 pickle 数据；要确认数据是否可由攻击者控制（服务端 session 存储本身不等于可利用）。"
+  },
+  {
+    "rule": "pickle_loads",
+    "category": "deserialization",
+    "cwe": "CWE-502",
+    "severity_hint": "medium",
+    "path": "app/sessions/backends/base.py",
+    "line": 98,
+    "snippet": "return pickle.loads(pickled)",
+    "why": "反序列化 pickle 数据；要确认数据是否可由攻击者控制（服务端 session 存储本身不等于可利用）。"
+  },
+  {
+    "rule": "raw_sql",
+    "category": "injection",
+    "cwe": "CWE-89",
+    "severity_hint": "medium",
+    "path": "app/account/backends.py",
+    "line": 57,
+    "snippet": "cursor.execute(sql, [user_obj.id])",
+    "why": "存在原生 SQL；检查拼接方式与参数化（参数化查询本身不是 SQL 注入）。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/wiki/views.py",
+    "line": 134,
+    "snippet": "def add_post  @login_required @render_to('wiki/add_post.html')",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/wiki/views.py",
+    "line": 185,
+    "snippet": "def add_topic  @login_required @render_to('wiki/add_topic.html')",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/wiki/views.py",
+    "line": 213,
+    "snippet": "def edit_topic  @login_required @render_to('wiki/edit_topic.html')",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/wiki/views.py",
+    "line": 238,
+    "snippet": "def manage_topic  @login_required",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/wiki/views.py",
+    "line": 272,
+    "snippet": "def del_post  @login_required",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/wiki/views.py",
+    "line": 449,
+    "snippet": "def editPostAJAX  @login_required @render_to('wiki/editPostAJAX.html')",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "login_only_state_change",
+    "category": "access_control",
+    "cwe": "CWE-639",
+    "severity_hint": "medium",
+    "path": "app/ydata/views.py",
+    "line": 32,
+    "snippet": "def upload_single_file  @login_required",
+    "why": "状态变更视图只有 @login_required；检查是否基于对象所有权/对象级权限做校验。"
+  },
+  {
+    "rule": "permission_guarded_dangerous_action",
+    "category": "access_control",
+    "cwe": "CWE-269",
+    "severity_hint": "medium",
+    "path": "app/admin/views.py",
+    "line": 359,
+    "snippet": "def reboot  @@permission_required('ydata.delete_catalog')",
+    "why": "高影响操作仅由一个业务权限保护；确认权限是否与操作风险相称，以及是否可被普通用户获得。"
+  },
+  {
+    "rule": "debug_true",
+    "category": "misconfiguration",
+    "cwe": "CWE-489",
+    "severity_hint": "medium",
+    "path": "settings.py",
+    "line": 18,
+    "snippet": "DEBUG = True",
+    "why": "DEBUG=True 在生产环境会泄露堆栈、URL 配置与设置项。"
+  },
+  {
+    "rule": "hardcoded_secret",
+    "category": "misconfiguration",
+    "cwe": "CWE-798",
+    "severity_hint": "medium",
+    "path": "settings.py",
+    "line": 79,
+    "snippet": "SECRET_KEY = 'c#0cz^i$lyr6*b*xe-t@0tqc_c3dnju=+c1lk^k7(r^7lhz$g@'",
+    "why": "配置文件中存在硬编码的密钥/口令；检查是否用于安全控制及是否可轮换。"
+  },
+  {
+    "rule": "csrf_middleware_missing",
+    "category": "csrf",
+    "cwe": "CWE-352",
+    "severity_hint": "medium",
+    "path": "settings.py",
+    "line": 98,
+    "snippet": "MIDDLEWARE_CLASSES = (",
+    "why": "MIDDLEWARE_CLASSES 中未见 CSRF 中间件；若确有状态变更的 POST 视图则将缺少 CSRF 防护。"
+  }
+]

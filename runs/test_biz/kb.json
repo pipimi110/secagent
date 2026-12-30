@@ -1,0 +1,156 @@
+{
+  "owasp_checklist": {
+    "items": [
+      {
+        "asvs": "V2.4.1",
+        "finding": "F-001",
+        "id": "AUTH-001",
+        "note": "set_password 用单轮 SHA1 + 5 位盐，盐源 random.random()（app/account/models.py:228-234, 50-66）",
+        "status": "violated"
+      },
+      {
+        "asvs": "V2.5.3",
+        "finding": "F-003",
+        "id": "AUTH-002",
+        "note": "password_reset_request/request_register/login 分支文案不同，泄露账户与激活状态",
+        "status": "violated"
+      },
+      {
+        "asvs": "V3.2.1",
+        "finding": "F-002",
+        "id": "AUTH-003",
+        "note": "activation_key=sha1(salt+email)，salt 仅 20 bit 且源自 random.random，可 ~2^20 枚举；session key 已用 SystemRandom",
+        "status": "violated"
+      },
+      {
+        "asvs": "V2.3.1",
+        "finding": "F-004",
+        "id": "AUTH-004",
+        "note": "expiration_days 仅入上下文未校验；password_reset 成功后不失效 key",
+        "status": "violated"
+      },
+      {
+        "asvs": "V2.1.7",
+        "finding": "F-005",
+        "id": "AUTH-005",
+        "note": "全库无限的 rate limit/lockout/captcha；ajax_login 可直接 POST 无限次尝试",
+        "status": "violated"
+      },
+      {
+        "asvs": "V2.4.4",
+        "finding": "F-012",
+        "id": "AUTH-006",
+        "note": "XML-RPC 以明文 user/passwd 传口令，XMLRPC_DEBUG 下 print raw_post_data；settings 硬编码 DB 口令与 SECRET_KEY",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.2.1",
+        "finding": "F-006",
+        "id": "AC-001",
+        "note": "wiki.editPostAJAX 仅 @login_required，无 post.user 归属校验；同文件 del_post/manage_topic 有校验",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.1.1",
+        "finding": "F-011",
+        "id": "AC-002",
+        "note": "XML-RPC has_auth 仅判 authenticate() 非 None；delete_all_topic 对任意用户开放；/lab/* 无装饰器；admin 危险操作复用 ydata.delete_catalog 粗粒度权限",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.3.1",
+        "finding": "F-009",
+        "id": "AC-003",
+        "note": "MIDDLEWARE 无 CsrfViewMiddleware；全站仅 1 个模板含 csrf_token；写操作允许 GET",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.4.1",
+        "finding": "F-010",
+        "id": "AC-004",
+        "note": "/lab/uploadsf 无鉴权；ydata 上传未 basename/sanitize、无 MIME 白名单",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.4.2",
+        "finding": "F-007",
+        "id": "AC-005",
+        "note": "DEBUG=True + static.serve(show_indexes=True) 导致 /ymedia/ydata/topics/ 可匿名列举（已实测 200）；download_attachment/show_attachment 无登录无归属",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.1.3",
+        "finding": "F-011",
+        "id": "AC-006",
+        "note": "XML-RPC 只验身份不验权限（忽略 is_active/is_staff/has_perm）；delete_all_topic 清空全站",
+        "status": "violated"
+      },
+      {
+        "asvs": "V4.2.2",
+        "finding": "F-008",
+        "id": "AC-007",
+        "note": "Catalog.has_access 仅在 4 处写操作调用，读路径 topic/post/ajax_show_posts 全绕过",
+        "status": "violated"
+      }
+    ]
+  },
+  "audit_summary": {
+    "coverage": {
+      "fully_read": [
+        "settings.py(全177行)",
+        "urls.py",
+        "app/account/{__init__,models,views,forms,backends,urls}.py",
+        "app/sessions/backends/base.py",
+        "app/ydata/{views,urls,util}.py",
+        "app/ydata/models.py(1-120)",
+        "app/wiki/views.py(55-467)",
+        "app/admin/{views.py(1-120,340-481),urls.py}",
+        "app/ylab/{views,urls}.py",
+        "lib/ylinux_xmlrpc.py(全252行)",
+        "lib/django_xmlrpc/views.py",
+        "templates/account/{login,request_register,password_reset_request}.html",
+        "scripts/{back_web.sh,ylinux.fcgi,.htaccess,ylinux-client.py(1-160)}"
+      ],
+      "verified_runtime": [
+        "/",
+        "/xmlrpc/",
+        "/ymedia/",
+        "/ymedia/ydata/",
+        "/ymedia/ydata/topics/",
+        "/lab/time",
+        "/wiki/",
+        "/wiki/1/",
+        "/wiki/post/1/editAJAX/",
+        "/account/login/",
+        "/account/login/ajax/",
+        "/account/register/<payload>/",
+        "/account/password/reset/",
+        "/account/password/reset/<key>/",
+        "/ydata/attachment/1/"
+      ],
+      "not_executed_reason": "http_probe 仅允许只读 GET/HEAD；所有需 POST 的写入类 PoC（改帖、上传、XML-RPC delete_all_topic、爆破）未执行；本环境无浏览器截图工具，screenshot 字段填入文本证据记录路径并已注明非截图"
+    },
+    "findings": {
+      "F-001": "AUTH-001 V2.4.1 单轮SHA1+5位低熵盐",
+      "F-002": "AUTH-003 V3.2.1 重置/激活令牌仅20bit可枚举",
+      "F-003": "AUTH-002 V2.5.3 响应泄露账户存在性",
+      "F-004": "AUTH-004 V2.3.1 令牌无过期可重复",
+      "F-005": "AUTH-005 V2.1.7 登录无限流",
+      "F-006": "AC-001 V4.2.1 editPostAJAX IDOR",
+      "F-007": "AC-005 V4.4.2 目录列举泄露主题源稿",
+      "F-008": "AC-007 V4.2.2 目录组可见性读路径绕过",
+      "F-009": "AC-003 V4.3.1 CSRF 全站缺失",
+      "F-010": "AC-004 V4.4.1 上传无鉴权/路径穿越",
+      "F-011": "AC-006 V4.1.3 XML-RPC 只认证不授权",
+      "F-012": "AUTH-006 V2.4.4 明文口令/SECRET_KEY 硬编码"
+    },
+    "open_questions": [
+      "SESSION_ENGINE 未设置但 app/sessions/middleware.py 会 import_module(settings.SESSION_ENGINE) → 实际会话后端未完全确认",
+      "production 静态目录在 Apache .htaccess (RewriteRule ^ylinux/media.*$ - [L]) 下与 /ymedia/ 规则一致，静态直出可能绕过 Django 视图",
+      "ydata/forms.py AddPostForm.save_attachment 引用 Attachment 不存在的 content_type/post 字段，分支可达性未确认",
+      "其余 ~70 个模板未逐行读（可能还有 |safe/内联 JS 拼接）",
+      "lib/markdown 各 safe_mode 语义未逐行核实（但 Post.save markup='none' 分支未传 safe_mode 已确认）",
+      "wiki.topic/catalog/post 是否应受 has_access 约束需与业务意图对齐（当前判断为设计遗漏）"
+    ]
+  }
+}

@@ -1,224 +1,123 @@
-# SecAgent — AI 安全分析 Agent 架构文档
+# SecAgent 架构文档
 
-## 一、系统总览
+## 系统总览
 
-SecAgent 是**一个统一的 AI 安全分析 Agent**。LLM 是决策核心，AST 静态分析是它的一个工具——与 read_file、search、http_probe 等工具平级。Agent 自主决定何时调用 AST 扫描、如何解读结果、是否需要进一步验证。
+SecAgent 是一个 AI 安全分析 Agent，采用**双管线架构**：
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    SecAgent (一个 Agent)                      │
-│                                                             │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │              LLM ReAct 决策核心                        │  │
-│  │   Think → Select Tool → Execute → Observe → Repeat    │  │
-│  └──────────────────────┬────────────────────────────────┘  │
-│                         │ tool_calls                        │
-│  ┌──────────────────────▼────────────────────────────────┐  │
-│  │                  Tool Registry                        │  │
-│  │                                                       │  │
-│  │  📂 代码导航          🔍 静态分析         🌐 动态测试   │  │
-│  │  • repo_overview     • ast_scan ←──────  • http_probe │  │
-│  │  • list_files          (AST taint        • login      │  │
-│  │  • read_file           analyzer)        • test_sqli   │  │
-│  │  • search            • scan_rules       • test_xss    │  │
-│  │                                        • screenshot   │  │
-│  │  📝 记录与报告        ⚙️ 基础设施                     │  │
-│  │  • submit_finding    • finish                           │  │
-│  │    (CVSS+PoC+截图)                                      │  │
-│  └───────────────────────────────────────────────────────┘  │
-│                                                             │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │              独立复核 Agent (可选)                      │  │
-│  │   新上下文交叉验证 → confirmed / uncertain / refuted   │  │
-│  └───────────────────────────────────────────────────────┘  │
-│                                                             │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │                    产出层                              │  │
-│  │  findings.json · report.md · dashboard.html           │  │
-│  │  poc_evidence/ · trace.jsonl                          │  │
-│  └───────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-```
+- **Main Pipeline**: AST 静态分析 + LLM 验证，覆盖危险函数、注入、配置问题
+- **Biz Pipeline**: OWASP checklist 驱动 + LLM 验证，覆盖业务逻辑漏洞
 
-### 核心理念
-
-- **一个 Agent，多种工具**：AST 不是独立的 Agent，它是 `ast_scan` 工具，和 `read_file`、`http_probe` 一样由 LLM 按需调用
-- **LLM 是决策者**：AST 提供结构化线索，LLM 判断哪些值得深入、如何验证、是否误报
-- **闭环验证**：每个 HIGH/CRITICAL finding 必须经过 PoC + 截图验证才能进入最终报告
-- **CVSS 量化**：所有发现自动计算 CVSS 3.1 分数，severity 由分数决定而非主观判断
-
----
-
-## 二、模块架构
+两条管线通过 **Knowledge Base (KB)** 共享数据，Unified 模式下自动合并去重。
 
 ```
-secagent/
-├── cli.py              ← CLI 入口: secagent run / report / rules
-├── runner.py           ← 编排器: 分析 → 复核 → 报告
-├── unified_runner.py   ← 统一编排: AST预扫描 → LLM分析 → 复核 → Dashboard
-├── agent.py            ← ReAct 核心循环: LLM ↔ Tool, 预算提醒, 终止控制
-├── llm.py              ← LLM 客户端: OpenAI 兼容 API, 重试, token 统计
-├── tools.py            ← 工具实现 + submit_finding 校验 + CVSS 计算
-├── prompts.py          ← Prompt 模板 (含强制闭环规则)
-├── schema.py           ← Finding Schema + CVSS 3.1 计算器 + CWE 映射
-├── rules.py            ← 轻量正则规则扫描 (Python 2 兼容, 作为 ast_scan 的补充)
-├── config.py           ← 配置管理
-├── report.py           ← Markdown 报告生成器
-├── dashboard.py        ← HTML 可视化面板生成器
-└── util.py             ← 文件遍历等工具函数
-
-src/sec_agent/
-└── taint_analyzer.py   ← AST 污点分析引擎 (被 tools.py 的 ast_scan 调用)
+┌─────────────────────────────────────────────────────────────────────┐
+│                        SecAgent                                      │
+│                                                                      │
+│  ┌────────────────────────────┐    ┌──────────────────────────────┐  │
+│  │       MAIN PIPELINE        │    │        BIZ PIPELINE          │  │
+│  │                            │    │                              │  │
+│  │ Phase 0: AST Pre-scan      │    │ Stage 1: Project Profile     │  │
+│  │   taint_analyzer.py        │    │   LLM reads code → KB        │  │
+│  │   • Source/Sink matchers   │    │                              │  │
+│  │   • Cross-file tracking    │    │ Stage 1.5: Module Selection  │  │
+│  │   • Sanitizer bypass       │    │   Code: match profile →      │  │
+│  │   • Auth audit             │    │   OWASP modules → checklist  │  │
+│  │   • Template |safe         │    │   Default: auth + access_ctl │  │
+│  │         ↓                  │    │         ↓                    │  │
+│  │ Phase 1: LLM Analyst       │    │ Stage 3: Checklist Verify    │  │
+│  │   ast_scan → read_file →   │    │   LLM verifies each check:   │  │
+│  │   submit_finding           │    │   read_file / compile_rule /  │  │
+│  │         ↓                  │    │   run_custom_scan / http_probe│  │
+│  │ Phase 2: LLM Reviewer      │    │   → submit_finding           │  │
+│  │   confirmed/refuted/       │    │         ↓                    │  │
+│  │   uncertain                │    │ Stage 4: Dynamic Validation   │  │
+│  │         ↓                  │    │   http_probe → verify         │  │
+│  │ main/findings.json         │    │         ↓                    │  │
+│  └────────────┬───────────────┘    │ biz/findings.json            │  │
+│               │ KB                 └──────────────┬───────────────┘  │
+│               └────────────────┬──────────────────┘                  │
+│                                ↓                                     │
+│                    Merge + Dedup                                     │
+│                                ↓                                     │
+│              report.md · dashboard.html                               │
+│              run_visualizer.html · trace.jsonl                       │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-### 各模块职责
+## 模块清单
 
-| 模块 | 职责 | 关键能力 |
-|------|------|---------|
-| **agent.py** | ReAct 循环 | LLM 自主选工具、预算提醒、上下文压缩 |
-| **tools.py** | 工具注册与执行 | 8+ 工具、证据校验、CVSS 自动评分、PoC/截图强制 |
-| **taint_analyzer.py** | AST 静态分析引擎 | Source/Sink/Propagation/Sanitizer/Auth/Template 全 AST 匹配 |
-| **schema.py** | 数据结构定义 | CVSS 3.1 精确计算 + 基于 finding 上下文的每项文字说明 |
-| **unified_runner.py** | 流水线编排 | Phase0(AST) → Phase1(LLM) → Phase2(Review) → Phase3(Artifacts) |
-| **dashboard.py** | 可视化 | 严重度分布、验证状态、CVSS 说明、截图缩略图、过滤器 |
+### secagent/ (Python 包)
 
----
-
-## 三、工具清单
-
-### 代码导航
-| 工具 | 功能 |
+| 模块 | 职责 |
 |------|------|
-| `repo_overview` | 项目概览：文件数、扩展名统计、关键入口 |
-| `list_files` | 列出目录内容 |
-| `read_file` | 读取源码（带行号） |
-| `search` | 正则搜索代码库 |
+| `cli.py` | CLI 入口，--mode main/biz/unified |
+| `runner.py` | 原始 Agent B pipeline（保留兼容） |
+| `unified_runner.py` | Main/Biz/Unified 三种 pipeline 编排 |
+| `agent.py` | ReAct 循环核心，工具调度，预算提醒，上下文压缩 |
+| `llm.py` | OpenAI 兼容 API 客户端 |
+| `tools.py` | 14 个工具实现 + CVSS 校验 + 证据校验 |
+| `prompts.py` | System/User prompt 模板 |
+| `schema.py` | Finding schema + CVSS 3.1 计算器 + CWE 映射 |
+| `rules.py` | 轻量正则规则扫描（Python 2 兼容） |
+| `owasp_loader.py` | OWASP 模块加载 + checklist 生成 + 模块选择 |
+| `config.py` | 配置管理 |
+| `report.py` | Markdown 报告生成 |
+| `dashboard.py` | HTML 漏洞看板生成 |
+| `run_visualizer.html` | Agent 运行过程可视化面板 |
+| `util.py` | 文件遍历等工具函数 |
 
-### 静态分析
-| 工具 | 功能 |
+### src/sec_agent/ (AST 引擎)
+
+| 模块 | 职责 |
 |------|------|
-| `ast_scan` | **AST 污点分析**：Source/Sink/Propagation/Auth/Template 全结构匹配，零正则 |
-| `scan_rules` | 轻量正则规则扫描（ast_scan 的补充，覆盖 AST 不便表达的模式） |
+| `taint_analyzer.py` | 纯 AST 污点分析引擎，零外部依赖 |
 
-### 动态测试
-| 工具 | 功能 |
-|------|------|
-| `http_probe` | HTTP GET/HEAD 探针（只读，有状态变更拒绝名单） |
-| `login` | Django admin 登录（CSRF token 自动提取） |
-| `test_sqli` | SQL 注入安全检测 |
-| `test_xss` | XSS 安全检测 |
-| `screenshot` | 浏览器截图作为 PoC 证据 |
+### secagent/owasp_modules/ (OWASP 检查项)
 
-### 记录与报告
-| 工具 | 功能 |
-|------|------|
-| `submit_finding` | 提交发现（强制 CVSS + PoC + 截图校验） |
-| `finish` | 结束分析 |
+| 模块 | 检查项数 | ASVS 参考 |
+|------|:-------:|----------|
+| `authentication.yaml` | 6 | V2, V3 |
+| `access_control.yaml` | 7 | V4 |
 
----
+## 工具清单 (14 个)
 
-## 四、AST 引擎详解 (`taint_analyzer.py`)
+| 类别 | 工具 | 说明 |
+|------|------|------|
+| 代码导航 | repo_overview, list_files, read_file, search | 项目结构和源码访问 |
+| 静态分析 | ast_scan, scan_rules | AST 污点分析 + 正则规则 |
+| 业务分析 | compile_rule, run_custom_scan, get_attack_surface | 动态规则编写和执行 |
+| 知识管理 | save_state, load_state | KB 读写，Stage 间数据传递 |
+| 动态测试 | http_probe | 只读 HTTP 探测 |
+| 提交 | submit_finding | CVSS 校验 + 证据校验 + PoC 强制 |
+| 控制 | finish | 结束分析 |
 
-AST 引擎是 `ast_scan` 工具的后端，**纯 Python AST 结构匹配，零外部依赖**。
-
-### 分析能力
-
-| 能力 | 实现方式 | 说明 |
-|------|---------|------|
-| Python 2 解析 | shim_py2_to_py3() | print/except/backtick/L后缀 → Python 3 可解析，97% 成功率 |
-| Source 检测 | 10 个 AST matcher | request.POST/GET/FILES/META/COOKIES/body/session/XML-RPC/URL捕获 |
-| Sink 检测 | 14 个 AST matcher | os.system/popen, pickle, eval/exec, cursor.execute, redirect, HttpResponse |
-| 函数内传播 | TaintTracker.visit_Assign | 赋值、%格式化、+拼接、递归表达式搜索 |
-| 跨文件追踪 | 两遍扫描 + 全局签名表 | Pass1: 356函数签名 → Pass2: 构造→方法调用链 |
-| Sanitizer bypass | visit_If + flatten elif | 检测 if/elif/else 中净化不对称 |
-| Auth 审计 | AuthAuditScanner | 视图函数缺少 @login_required/permission/is_authenticated |
-| 模板 \|safe | 正则扫描 .html | 模板非 Python，合理使用正则 |
-
-### 为什么用 AST 而非正则
-
-| 维度 | 正则 | AST |
-|------|------|-----|
-| `my_request.POST.get()` | ❌ 误匹配 | ✅ Name.id ≠ 'request' |
-| 注释中的 `os.system` | ❌ 误匹配 | ✅ AST 不含注释 |
-| `cursor.execute(sql)` vs `(sql, [params])` | ❌ 无法区分 | ✅ len(node.args) |
-| `eval` vs `execute` | ❌ 子串误匹配 | ✅ Name.id == 'eval' 精确 |
-
----
-
-## 五、CVSS 3.1 评分
-
-每个 finding 自动计算 CVSS 3.1 Base Score，**severity 由分数决定**：
-
-| 分数 | 级别 |
-|-----:|------|
-| ≥ 9.0 | CRITICAL |
-| ≥ 7.0 | HIGH |
-| ≥ 4.0 | MEDIUM |
-| > 0.0 | LOW |
-
-评分流程：
-1. Agent 可提供自定义 `cvss_vector` → 直接计算
-2. 未提供 → `cvss_from_finding()` 根据 category/preconditions/source/sink/evidence **自动生成向量**
-3. 每个指标（AV/AC/PR/UI/S/C/I/A）附带**基于实际代码的文字说明**
-
----
-
-## 六、强制闭环机制
-
-HIGH/CRITICAL finding 必须通过以下校验才能提交：
+## OWASP Checklist 流程
 
 ```
-submit_finding(finding)
-    │
-    ├── 13 项字段格式校验
-    ├── evidence path+line+quote 原文比对
-    ├── CWE-category 一致性检查
-    ├── 重复检测（同分类+同位置）
-    ├── CVSS 自动计算
-    │
-    ├── 🔒 HIGH/CRITICAL: verification.status ≠ not_executed
-    ├── 🔒 HIGH/CRITICAL: verification.screenshot 必填
-    └── 🔒 verified: observed ≥ 20 字符
-    
-    ↓ 全部通过
-    finding 入库
+project_profile (from Stage 1)
+        ↓
+select_modules(profile)  ← 代码匹配 applicable_when
+        ↓
+build_checklist(modules, main_findings)  ← 标记主线已覆盖项
+        ↓
+format_checklist_for_prompt(checklist)  ← 注入 Stage 3 prompt
+        ↓
+LLM 逐项验证 → submit_finding / save_state
+        ↓
+Report: 覆盖率 + 每条 finding 关联 ASVS 编号
 ```
 
----
+## CVSS 评分
 
-## 七、运行方式
+- LLM 提供 `cvss_vector` + `cvss_explanations`（每项指标的文字说明）
+- 代码验证向量格式 (`validate_cvss_vector`)
+- 代码计算公式 (`calculate_cvss`)
+- severity 由分数自动决定，LLM 不能手动指定
 
-```bash
-# 统一模式（推荐）: AST预扫描 → LLM深度分析 → 复核 → 报告+Dashboard
-secagent run --unified --repo ./target --live-url http://target:8001
+## 强制闭环
 
-# 传统模式: 纯 LLM 分析
-secagent run --repo ./target
-
-# 仅 AST 扫描（不调用 LLM）
-python src/sec_agent/taint_analyzer.py ./target
-
-# 从已有产物重新生成报告
-secagent report --run-dir runs/target/
-
-# 仅规则扫描
-secagent rules --repo ./target
-```
-
----
-
-## 八、可扩展性
-
-| 扩展方向 | 接入点 | 工作量 |
-|---------|--------|:------:|
-| 新 Source/Sink 类型 | taint_analyzer.py SOURCE/SINK_MATCHERS | 低 |
-| 新框架支持 | 新建 django_models.json + 加载器 | 中 |
-| SARIF 输出 | 新增 sarif_exporter.py | 低 |
-| CI/CD 集成 | CLI + JSON 输出已就绪 | 低 |
-| 更深跨函数追踪 | taint_analyzer.py extract_signatures | 中 |
-| 更多动态测试工具 | tools.py 注册新工具 | 低 |
-| RAG 历史漏洞库 | findings.json 格式统一，可直接 embedding | 中 |
-
----
-
-*Architecture v2.0 | 2026-12-30 | 一个 Agent，AST 是工具*
+HIGH/CRITICAL finding 提交时强制校验：
+- verification.status ≠ not_executed
+- verification.screenshot 必填
+- cvss_vector 格式合法
+- evidence path+line+quote 原文比对
