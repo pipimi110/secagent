@@ -64,6 +64,32 @@ def _compact_result(res: Optional[AgentResult]) -> Optional[dict]:
     }
 
 
+def _combined_reviewer_report(main_rv: Optional[AgentResult],
+                              biz_rv: Optional[AgentResult]) -> Optional[dict]:
+    """Compact both reviewer runs into one reviewer blob for the merged report."""
+    a = _compact_result(main_rv)
+    b = _compact_result(biz_rv)
+    if a is None:
+        return b
+    if b is None:
+        return a
+    af = dict(a.get("final") or {})
+    bf = b.get("final") or {}
+    merged = dict(a)
+    merged["final"] = {
+        "summary": (((af.get("summary") or "") + "\n\n**Biz 管线独立复核**\n"
+                     + (bf.get("summary") or "")).strip()),
+        "coverage": (((af.get("coverage") or "") + "\n\n**Biz 管线**\n"
+                      + (bf.get("coverage") or "")).strip()),
+    }
+    merged["turns"] = (a.get("turns") or 0) + (b.get("turns") or 0)
+    stats = dict(a.get("stats") or {})
+    for k, v in (b.get("stats") or {}).items():
+        stats[k] = stats.get(k, 0) + v
+    merged["stats"] = stats
+    return merged
+
+
 def _run_ast_analysis(repo_path: str) -> Dict[str, Any]:
     try:
         from sec_agent.taint_analyzer import analyze_directory
@@ -295,14 +321,17 @@ def run_main_pipeline(
 
         # Phase 2: Reviewer
         if config.enable_review and findings:
-            print(f"[Main/Phase 2] LLM Reviewer ({config.review_max_turns} turns)...")
+            # ~4-5 turns per finding is typical; scale the budget so every
+            # finding gets a verdict instead of stopping at a fixed cap.
+            review_turns = max(config.review_max_turns, len(findings) * 5)
+            print(f"[Main/Phase 2] LLM Reviewer ({review_turns} turns)...")
             reviewer_impl = ReviewerTools(config, findings)
             reviewer_agent = ToolAgent(
                 config=config, role="reviewer",
                 system_prompt=reviewer_system_prompt(config.live_url),
-                user_prompt=reviewer_user_prompt(findings, max_turns=config.review_max_turns),
+                user_prompt=reviewer_user_prompt(findings, max_turns=review_turns),
                 tools_impl=reviewer_impl, tools=reviewer_impl.registry("reviewer"),
-                llm=llm, max_turns=config.review_max_turns,
+                llm=llm, max_turns=review_turns,
                 temperature=config.temperature, verbose=verbose, event_callback=cb("reviewer"),
             )
             reviewer_result = reviewer_agent.run()
@@ -414,6 +443,9 @@ def run_biz_pipeline(
     t0 = time.time()
     commit = git_commit(config.repo)
     stage_results = {}
+    findings = []
+    reviewer_result = None
+    reviewer_impl = None
 
     system_base = "你是安全分析执行器。严格按照指令操作，使用工具获取信息，按要求输出结构化结果。所有输出必须使用中文。"
 
@@ -553,8 +585,43 @@ def run_biz_pipeline(
             stage_results["stage4"] = {"findings": [], "final_text": "跳过（无动态目标或无发现）", "turns": 0}
             (out / "stage4_report.md").write_text("# 阶段四：已跳过\n", encoding="utf-8")
 
+        # ── Stage 5: Independent Reviewer (restored: the 4-stage rewrite dropped it) ──
+        if config.enable_review and findings:
+            review_turns = max(config.review_max_turns, len(findings) * 5)
+            print(f"[Biz/Reviewer] LLM Reviewer ({review_turns} turns)...")
+            reviewer_impl = ReviewerTools(config, findings)
+
+            def _biz_review_cb(event):
+                record = {"role": "biz_reviewer"}
+                record.update(event)
+                trace_file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+                trace_file.flush()
+
+            reviewer_agent = ToolAgent(
+                config=config, role="reviewer",
+                system_prompt=reviewer_system_prompt(config.live_url),
+                user_prompt=reviewer_user_prompt(findings, max_turns=review_turns),
+                tools_impl=reviewer_impl, tools=reviewer_impl.registry("reviewer"),
+                llm=llm, max_turns=review_turns,
+                temperature=config.temperature, verbose=verbose,
+                event_callback=_biz_review_cb,
+            )
+            reviewer_result = reviewer_agent.run()
+            _apply_reviews(findings, reviewer_impl.reviews)
+            stage_results["reviewer"] = {"turns": reviewer_result.turns, "findings": []}
+            if reviewer_result.messages:
+                (out / "reviewer_messages.json").write_text(
+                    json.dumps(reviewer_result.messages, ensure_ascii=False, indent=2),
+                    encoding="utf-8")
+            print(f"[Biz/Reviewer] Done: {reviewer_result.turns} turns, "
+                  f"{len(reviewer_impl.reviews)}/{len(findings)} reviewed")
+        else:
+            _apply_reviews(findings, [])
+
     finally:
         trace_file.close()
+        if reviewer_impl:
+            reviewer_impl.close()
         if owned_llm:
             try: llm.close()
             except Exception: pass
@@ -577,6 +644,7 @@ def run_biz_pipeline(
         "mode": "biz",
         "stages": {k: {"turns": v.get("turns", 0), "findings": len(v.get("findings", []))}
                    for k, v in stage_results.items()},
+        "reviewer": _compact_result(reviewer_result),
         "config": {
             "repo": str(config.repo), "model": config.model,
             "live_url": config.live_url, "max_turns": config.max_turns,
@@ -593,7 +661,8 @@ def run_biz_pipeline(
     # Report
     report = render_report(
         meta=meta, analyst=_compact_result(None) or {},
-        reviewer=None, findings=findings, rule_leads=[], probes=[],
+        reviewer=_compact_result(reviewer_result), findings=findings,
+        rule_leads=[], probes=[],
     )
     (out / "report.md").write_text(report, encoding="utf-8")
     
@@ -622,6 +691,7 @@ def run_biz_pipeline(
     return {
         "meta": meta, "findings": findings,
         "stage_results": stage_results,
+        "reviewer_result": reviewer_result,
         "out_dir": str(out),
     }
 
@@ -691,6 +761,13 @@ def run_unified_pipeline(
         "elapsed_seconds": round(time.time() - t0, 2),
         "target_commit": commit,
         "mode": "unified",
+        "config": {
+            "repo": str(config.repo), "model": config.model,
+            "api_base": config.api_base, "live_url": config.live_url,
+            "enable_review": config.enable_review,
+            "max_turns": config.max_turns, "review_max_turns": config.review_max_turns,
+            "file_count": ((main_result.get("meta") or {}).get("config") or {}).get("file_count", 0),
+        },
         "main": main_result["meta"],
         "biz": biz_result["meta"],
     }
@@ -716,7 +793,10 @@ def run_unified_pipeline(
     report = render_report(
         meta=meta,
         analyst=_compact_result(main_result.get("result")) or {},
-        reviewer=_compact_result(main_result.get("reviewer_result")),
+        reviewer=_combined_reviewer_report(
+            main_result.get("reviewer_result"),
+            biz_result.get("reviewer_result"),
+        ),
         findings=all_findings,
         rule_leads=[],
         probes=probes,

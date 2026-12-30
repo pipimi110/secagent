@@ -57,7 +57,7 @@ secagent report --run-dir runs/target/
 | `--live-url` | 无 | 只读动态验证目标 (GET/HEAD) |
 | `--model` | deepseek-chat | LLM 模型名 |
 | `--max-turns` | 80 | 每阶段最大轮次 |
-| `--review-max-turns` | 40 | 复核阶段最大轮次 |
+| `--review-max-turns` | 40 | 复核阶段最大轮次（按 finding 数自动上调，至少每条 5 轮） |
 | `--no-review` | 关 | 跳过独立复核 |
 | `--verbose` | 关 | 实时打印工具调用 |
 
@@ -79,6 +79,8 @@ secagent report --run-dir runs/target/
 │  │ main/findings.json   │    │   (LLM, 80轮)           │  │
 │  └──────────────────────┘    │   ↓                     │  │
 │                              │ Stage 4: 动态验证(LLM)    │  │
+│                              │   ↓                     │  │
+│                              │ Stage 5: Reviewer(40轮)  │  │
 │                              │   ↓                     │  │
 │                              │ biz/findings.json       │  │
 │                              └────────────────────────┘  │

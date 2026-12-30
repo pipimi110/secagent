@@ -24,6 +24,9 @@ dsh-plugins/
 tmp_*.json
 _t.json
 _*.py
+# package entry points starting with "_" are not scratch files
+!__init__.py
+!__main__.py
 check_*.py
 gen_*.py
 test_*.py

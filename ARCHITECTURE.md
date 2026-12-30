@@ -33,6 +33,9 @@ SecAgent 是一个 AI 安全分析 Agent，采用**双管线架构**：
 │  │   uncertain                │    │ Stage 4: Dynamic Validation   │  │
 │  │         ↓                  │    │   http_probe → verify         │  │
 │  │ main/findings.json         │    │         ↓                    │  │
+│  │                            │    │ Stage 5: LLM Reviewer        │  │
+│  │                            │    │   confirmed/refuted/uncertain│  │
+│  │                            │    │         ↓                    │  │
 │  └────────────┬───────────────┘    │ biz/findings.json            │  │
 │               │ KB                 └──────────────┬───────────────┘  │
 │               └────────────────┬──────────────────┘                  │

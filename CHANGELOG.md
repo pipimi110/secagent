@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Biz 管线恢复独立复核（Stage 5）**：`9442258` 将 Biz 改写为四阶段时删掉了 Reviewer 阶段，导致 Biz 发现永远 `unreviewed`；现已在 `run_biz_pipeline` 末尾恢复 `ReviewerTools/ToolAgent` 复核（受 `--no-review` 控制），并写入 `biz/reviewer_messages.json`、`biz/run.json`。
+- Unified 报告现在汇总 Main 与 Biz 两条管线的复核摘要。
+- 两条管线的复核轮次按 `max(review_max_turns, 5 × finding 数)` 自动上调，避免固定 40 轮导致最后几条 finding 永远 `unreviewed`。
+- Unified 的 `run.json` / `report.md` 补上 `config`，修复报告头部仓库、模型、动态目标为空的问题。
+
 ## v0.3.0 (2026-12-31)
 
 ### Added

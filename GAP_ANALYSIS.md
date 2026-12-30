@@ -10,6 +10,7 @@
 | 缺少业务逻辑检测 | ✅ | Biz pipeline + OWASP modules |
 | Stage 间上下文丢失 | ✅ | KB (save_state/load_state) 结构化传递 |
 | 报告无标准依据 | ✅ | 每条 finding 关联 ASVS 编号 |
+| Biz findings 无独立复核（v0.3 四阶段改写回归） | ✅ | 恢复 Biz Stage 5 独立复核，Unified 合并报告汇总两管线复核；Main 的 Reviewer 仍只复核 Main 发现 |
 
 ## 待改进
 
@@ -18,7 +19,7 @@
 | # | 问题 | 影响 | 方案 |
 |---|------|------|------|
 | 1 | Main/Biz 重复发现 | 合并后需手动去重 | Biz Stage 1.5 读取 main findings 标记已覆盖检查项（已部分实现） |
-| 2 | Reviewer 覆盖率不足 | 部分 finding unreviewed | 根据 finding 数量动态调整 review_max_turns |
+| 2 | Reviewer 覆盖率 | 已改为按 finding 数量自动上调轮次（`max(review_max_turns, 5×finding 数)`）；极端数量下仍建议分批复核 | 保留可配置下限，必要时分批复核或按剩余条目二次复核 |
 | 3 | Stage 1 项目画像轮次过多 | 76 轮读文件 | 限制 max_turns=25 + prompt 限定输出格式 |
 
 ### P2
