@@ -33,7 +33,7 @@ class Config:
     api_key: str = ""
     live_url: Optional[str] = None
     enable_review: bool = True
-    max_turns: int = 36
+    max_turns: int = 80
     review_max_turns: int = 40
     temperature: float = 0.0
     request_timeout: float = 180.0

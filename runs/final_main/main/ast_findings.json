@@ -1,0 +1,494 @@
+{
+  "findings": [
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 167,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 167,
+      "variable": "",
+      "propagation_path": [
+        "L167: def password_reset_request() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L185"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function password_reset_request() performs state-changing operations (.save() at L185) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "app\\account\\views.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 202,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 202,
+      "variable": "",
+      "propagation_path": [
+        "L202: def password_reset() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L219"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function password_reset() performs state-changing operations (.save() at L219) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "app\\account\\views.py"
+    },
+    {
+      "source_type": "UNKNOWN (needs review)",
+      "source_line": 362,
+      "sink_type": "os.popen",
+      "sink_line": 362,
+      "variable": "",
+      "propagation_path": [
+        "L362: os.popen(...)"
+      ],
+      "severity": "HIGH",
+      "category": "COMMAND_INJECTION",
+      "description": "Shell command via os.popen",
+      "confidence": "MEDIUM",
+      "file_path": "app\\admin\\views.py"
+    },
+    {
+      "source_type": "UNKNOWN (needs review)",
+      "source_line": 363,
+      "sink_type": "os.system",
+      "sink_line": 363,
+      "variable": "",
+      "propagation_path": [
+        "L363: os.system(...)"
+      ],
+      "severity": "HIGH",
+      "category": "COMMAND_INJECTION",
+      "description": "Shell command execution via os.system (with string formatting in argument!)",
+      "confidence": "HIGH",
+      "file_path": "app\\admin\\views.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 34,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 34,
+      "variable": "",
+      "propagation_path": [
+        "L34: def contact() — NO @login_required, NO permission check",
+        "  State-changing: send_mail() at L46"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function contact() performs state-changing operations (send_mail() at L46) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "app\\home\\views.py"
+    },
+    {
+      "source_type": "UNKNOWN (needs review)",
+      "source_line": 67,
+      "sink_type": "pickle.loads",
+      "sink_line": 67,
+      "variable": "",
+      "propagation_path": [
+        "L67: pickle.loads(...)"
+      ],
+      "severity": "HIGH",
+      "category": "DESERIALIZATION",
+      "description": "Pickle deserialization of potentially untrusted data",
+      "confidence": "MEDIUM",
+      "file_path": "app\\sessions\\models.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 181,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 181,
+      "variable": "",
+      "propagation_path": [
+        "L181: def feed() — NO @login_required, NO permission check",
+        "  State-changing: .write() at L207"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function feed() performs state-changing operations (.write() at L207) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "app\\syndication\\views.py"
+    },
+    {
+      "source_type": "HTTP_PARAM",
+      "source_line": 432,
+      "sink_type": "Post.save() → elif branch: .convert() without sanitizer → self.body_html",
+      "sink_line": 436,
+      "variable": "post_body",
+      "propagation_path": [
+        "L432: post_body = <HTTP_PARAM>",
+        "L435: post = Post(body=post_body)",
+        "L436: post.save()",
+        "D:\\code\\aiAgent_my_proj\\SEC4AI\\ylinux_old-master\\app\\ydata\\models.py:L260: elif branch: .convert() without sanitizer → self.body_html"
+      ],
+      "severity": "HIGH",
+      "category": "CROSS_FUNCTION",
+      "description": "Tainted HTTP_PARAM flows: post_body → Post(body=...) → save() → elif branch calls .convert() WITHOUT sanitizer, result stored in self.body_html",
+      "confidence": "HIGH",
+      "file_path": "app\\wiki\\views.py"
+    },
+    {
+      "source_type": "HTTP_HEADER",
+      "source_line": 171,
+      "sink_type": "return (view response)",
+      "sink_line": 175,
+      "variable": "ip",
+      "propagation_path": [
+        "L171: ip = <HTTP_HEADER>",
+        "L175: return ip"
+      ],
+      "severity": "MEDIUM",
+      "category": "XSS",
+      "description": "Tainted HTTP_HEADER returned in view response via 'ip'",
+      "confidence": "MEDIUM",
+      "file_path": "app\\ydata\\util.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 117,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 117,
+      "variable": "",
+      "propagation_path": [
+        "L117: def download_attachment() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L122"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function download_attachment() performs state-changing operations (.save() at L122) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "app\\ydata\\views.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 37,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 37,
+      "variable": "",
+      "propagation_path": [
+        "L37: def update_post_profile() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L46"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function update_post_profile() performs state-changing operations (.save() at L46) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "app\\ylab\\views.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 47,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 47,
+      "variable": "",
+      "propagation_path": [
+        "L47: def delete_topic() — NO @login_required, NO permission check",
+        "  State-changing: .delete() at L54",
+        "  State-changing: .delete() at L55"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function delete_topic() performs state-changing operations (.delete() at L54, .delete() at L55) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "lib\\ylinux_xmlrpc.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 60,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 60,
+      "variable": "",
+      "propagation_path": [
+        "L60: def delete_all_topic() — NO @login_required, NO permission check",
+        "  State-changing: .delete() at L66"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function delete_all_topic() performs state-changing operations (.delete() at L66) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "lib\\ylinux_xmlrpc.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 105,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 105,
+      "variable": "",
+      "propagation_path": [
+        "L105: def new_media() — NO @login_required, NO permission check",
+        "  State-changing: .write() at L124"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function new_media() performs state-changing operations (.write() at L124) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "lib\\ylinux_xmlrpc.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 168,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 168,
+      "variable": "",
+      "propagation_path": [
+        "L168: def edit_topic() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L179"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function edit_topic() performs state-changing operations (.save() at L179) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "lib\\ylinux_xmlrpc.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 187,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 187,
+      "variable": "",
+      "propagation_path": [
+        "L187: def new_topic() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L205",
+        "  State-changing: .save() at L208"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function new_topic() performs state-changing operations (.save() at L205, .save() at L208) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "lib\\ylinux_xmlrpc.py"
+    },
+    {
+      "source_type": "MISSING_AUTH",
+      "source_line": 239,
+      "sink_type": "No auth guard on state-changing function",
+      "sink_line": 239,
+      "variable": "",
+      "propagation_path": [
+        "L239: def blogger_deletePost() — NO @login_required, NO permission check",
+        "  State-changing: .save() at L246"
+      ],
+      "severity": "HIGH",
+      "category": "AUTH",
+      "description": "Function blogger_deletePost() performs state-changing operations (.save() at L246) but has NO authentication or authorization check (no @login_required, no @permission_required, no is_authenticated/has_perm/has_access/ownership check).",
+      "confidence": "HIGH",
+      "file_path": "lib\\ylinux_xmlrpc.py"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 23,
+      "sink_type": "|safe (topic.body_html)",
+      "sink_line": 23,
+      "variable": "topic.body_html",
+      "propagation_path": [
+        "templates\\bbs\\topic.html:23: {{ topic.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ topic.body_html|safe }} — bypasses HTML auto-escaping. If topic.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\bbs\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 30,
+      "sink_type": "|safe (p.body_html)",
+      "sink_line": 30,
+      "variable": "p.body_html",
+      "propagation_path": [
+        "templates\\bbs\\topic.html:30: {{ p.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ p.body_html|safe }} — bypasses HTML auto-escaping. If p.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\bbs\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 19,
+      "sink_type": "|safe (post.body_html)",
+      "sink_line": 19,
+      "variable": "post.body_html",
+      "propagation_path": [
+        "templates\\wiki\\editPostAJAX.html:19: {{ post.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ post.body_html|safe }} — bypasses HTML auto-escaping. If post.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\editPostAJAX.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 12,
+      "sink_type": "|safe (post.body_html)",
+      "sink_line": 12,
+      "variable": "post.body_html",
+      "propagation_path": [
+        "templates\\wiki\\post.html:12: {{ post.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ post.body_html|safe }} — bypasses HTML auto-escaping. If post.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\post.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 16,
+      "sink_type": "|safe (post.body_html)",
+      "sink_line": 16,
+      "variable": "post.body_html",
+      "propagation_path": [
+        "templates\\wiki\\replayAJAX.html:16: {{ post.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ post.body_html|safe }} — bypasses HTML auto-escaping. If post.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\replayAJAX.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 54,
+      "sink_type": "|safe (topic.body_html)",
+      "sink_line": 54,
+      "variable": "topic.body_html",
+      "propagation_path": [
+        "templates\\wiki\\topic.html:54: {{ topic.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ topic.body_html|safe }} — bypasses HTML auto-escaping. If topic.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 59,
+      "sink_type": "|safe (POST_HTML)",
+      "sink_line": 59,
+      "variable": "POST_HTML",
+      "propagation_path": [
+        "templates\\wiki\\topic.html:59: {{ POST_HTML|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ POST_HTML|safe }} — bypasses HTML auto-escaping. If POST_HTML contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 23,
+      "sink_type": "|safe (topic.body_html)",
+      "sink_line": 23,
+      "variable": "topic.body_html",
+      "propagation_path": [
+        "templates\\bbs\\topic.html:23: {{ topic.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ topic.body_html|safe }} — bypasses HTML auto-escaping. If topic.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\bbs\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 30,
+      "sink_type": "|safe (p.body_html)",
+      "sink_line": 30,
+      "variable": "p.body_html",
+      "propagation_path": [
+        "templates\\bbs\\topic.html:30: {{ p.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ p.body_html|safe }} — bypasses HTML auto-escaping. If p.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\bbs\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 19,
+      "sink_type": "|safe (post.body_html)",
+      "sink_line": 19,
+      "variable": "post.body_html",
+      "propagation_path": [
+        "templates\\wiki\\editPostAJAX.html:19: {{ post.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ post.body_html|safe }} — bypasses HTML auto-escaping. If post.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\editPostAJAX.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 12,
+      "sink_type": "|safe (post.body_html)",
+      "sink_line": 12,
+      "variable": "post.body_html",
+      "propagation_path": [
+        "templates\\wiki\\post.html:12: {{ post.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ post.body_html|safe }} — bypasses HTML auto-escaping. If post.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\post.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 16,
+      "sink_type": "|safe (post.body_html)",
+      "sink_line": 16,
+      "variable": "post.body_html",
+      "propagation_path": [
+        "templates\\wiki\\replayAJAX.html:16: {{ post.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ post.body_html|safe }} — bypasses HTML auto-escaping. If post.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\replayAJAX.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 54,
+      "sink_type": "|safe (topic.body_html)",
+      "sink_line": 54,
+      "variable": "topic.body_html",
+      "propagation_path": [
+        "templates\\wiki\\topic.html:54: {{ topic.body_html|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ topic.body_html|safe }} — bypasses HTML auto-escaping. If topic.body_html contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\topic.html"
+    },
+    {
+      "source_type": "TEMPLATE_VARIABLE",
+      "source_line": 59,
+      "sink_type": "|safe (POST_HTML)",
+      "sink_line": 59,
+      "variable": "POST_HTML",
+      "propagation_path": [
+        "templates\\wiki\\topic.html:59: {{ POST_HTML|safe }}"
+      ],
+      "severity": "HIGH",
+      "category": "XSS",
+      "description": "Template renders {{ POST_HTML|safe }} — bypasses HTML auto-escaping. If POST_HTML contains user-controlled HTML, stored XSS is possible.",
+      "confidence": "MEDIUM",
+      "file_path": "templates\\wiki\\topic.html"
+    }
+  ],
+  "stats": {
+    "files_scanned": 35,
+    "files_parsed": 34,
+    "files_failed": 1,
+    "template_findings": 14
+  },
+  "elapsed_seconds": 0.32
+}

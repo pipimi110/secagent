@@ -1,0 +1,265 @@
+{
+  "tool": "SecAgent-main",
+  "version": "0.1.0",
+  "generated_at": "2026-12-31T01:48:47+08:00",
+  "elapsed_seconds": 170.61,
+  "target_commit": "unknown",
+  "mode": "main",
+  "phases": {
+    "ast": {
+      "elapsed": 0.32,
+      "findings": 31,
+      "stats": {
+        "files_scanned": 35,
+        "files_parsed": 34,
+        "files_failed": 1,
+        "template_findings": 14
+      }
+    },
+    "analyst": {
+      "role": "analyst",
+      "turns": 36,
+      "stop_reason": "finished",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 1315248,
+        "completion_tokens": 26008,
+        "total_tokens": 1341256
+      },
+      "stats": {
+        "submit_finding": 7,
+        "http_probe": 4,
+        "finish": 1
+      },
+      "files_read": {
+        "app/admin/views.py": 420,
+        "app/sessions/models.py": 71,
+        "app/account/views.py": 250,
+        "lib/ylinux_xmlrpc.py": 252,
+        "settings.py": 177,
+        "app/account/models.py": 430,
+        "urls.py": 64,
+        "app/ydata/util.py": 176,
+        "templates/wiki/topic.html": 69,
+        "app/ydata/models.py": 452,
+        "app/wiki/views.py": 467,
+        "app/wiki/utils.py": 36,
+        "lib/markdown/__init__.py": 300,
+        "app/ydata/forms.py": 128,
+        "app/wiki/urls.py": 60,
+        "app/ylab/views.py": 48,
+        "app/ylab/urls.py": 9,
+        "app/ydata/views.py": 149,
+        "app/admin/urls.py": 53,
+        "app/ydata/urls.py": 10,
+        "app/account/decorators.py": 82,
+        "app/account/urls.py": 17,
+        "app/account/__init__.py": 100,
+        "app/account/forms.py": 160,
+        "app/sessions/middleware.py": 42,
+        "app/home/views.py": 81
+      },
+      "probes": [
+        {
+          "method": "GET",
+          "path": "/account/password/reset/%3Cscript%3Ealert(1)%3C/script%3E/",
+          "status": 403,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<h1>错误的 Key ： <script>alert(1)</script> </h1>",
+          "note": "验证 password_reset view 中未转义 key 的反射型 XSS"
+        },
+        {
+          "method": "GET",
+          "path": "/",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\"\n\"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\n\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"zh\" lang=\"zh\">\n\n  <head>\n    <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/>\n    <meta name=\"google-site-verification\" content=\"2dFdZjchnNfxrEjgxT9Uj_oeqHOtAcEykLwQZ5HCbSY\" />\n    <link REL=\"SHORTCUT ICON\" HREF=\"/ymedia/images/favicon.ico\">\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/main.css\" />\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/home.css\" />\n    <title>首页 - YLinux.org</title>\n    <link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS 2.0\" href=\"/wiki/topic/news/\" />\n    <script type=\"text/javascript\" src=\"/ymedia/js/jquery-1.6.2.min.js\" ></script>\n    <script type=\"text/javascript\" src=\"/ymedia/js/ylinux.js\" ></script>\n  </head>\n\n  <!-- body 用 container 包容，分4块： header,navigator,content,footer -->  \n  <body>\n    <div id=\"container\">\n\n      <div id=\"header\">\n\n        <div id=\"logo\"><a href=\"/\"><img src=\"/ymedia/images/ylinux-logo.gif\" alt=\"YLinux\"/></a></div>\n        <div id=\"welcome\"><span>我们不只关注 GNU/Linux ！</span></div>\n\n        <div class=\"right\">\n\n          <div id=\"tools\">\n            <form method=\"get\" action=\"http://www.google.com/search\" target=\"google_window\">\n              <input type=\"text\" name=\"as_q\" size=\"16\" maxlength=\"255\" value=\"\" id=\"s\"/>\n              <input type=\"image\" src=\"/ymedia/images/btn_search_box.gif\" width=\"27\" height=\"24\" id=\"go\" alt=\"Search\" title=\"Search\" />\n              <!--<input type=\"submit\" name=\"sa\" value=\"搜索\"/>-->\n              <input name=\"as_sitesearch\" value=\"ylinux.org\" type=\"hidden\"/>\n              <input name=\"newwindow\" value=\"1\" type=\"hidden\"/>\n              <input name=\"complete\" value=\"1\" type=\"hidden\"/>\n              <input name=\"forid\" value=\"zh-CN\" type=\"hidden\"/>\n              <input type=\"hidden\" name=\"num\" value=\"10\"/>\n              <input name=\"btnG\" value=\"Google+%E6%90%9C%E7%B4%A2&\" type=\"hidden\"/>\n              <input name=\"as_ft\" value=\"1\" type=\"hidden\"/>\n              <input name=\"as_qdr\" value=\"all\" type=\"hidden\"/>\n              <input name=\"as_occt\" value=\"any\" type=\"hidden\"/>\n              <input name=\"as_dt\" value=\"i\" type=\"hidden\"/>\n            </form>\n          </div>\n\n          <div id=\"account\">\n            \n            <!--<a href=\"/account/login/\">登录</a> <a href=\"/account/register/\"><b>注册</b></a>-->\n            <span id=\"login\"><button type=\"button\" onclick=\"javascript: ajax_create_login()\">登录</button></span>\n            <span id=\"register\"><button type=\"button\">注册</button></span>\n            \n          </div>\n\n        </div>\n\n        <div id=\"navigator\">\n          <span>\n            <a href=\"/\" title=\"YLinux.org 的主页\">首页</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">新闻</a>\n            <a href=\"/me\" title=\"此部分还在开发中 ...\">ME</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">项目</a>\n            <a href=\"/wiki\" title=\"综合知识之库\">知识库</a>\n          </span>\n          <a href=\"/wiki/topic/news/\"><img src=\"/ymedia/images/feed.gif\" alt=\"订阅最近动态\"/></a>\n        </div>\n\n      </div>\n      <!-- 结束 header -->\n\n\n\n      <!-- 开始 content -->\n      <div id=\"content\">\n      \n<script type=\"text/javascript\">\n\n    $(document).ready( function () {\n\n        // 显示更新信息\n        $(\"#show-update\").load(\"/wiki/show_update/ajax/\", function () {\n            $(this).addClass(\"list-catalog-done\");\n        });\n\n    });\n\n</script>\n\n<span class=\"welcome-newuser\">欢迎新用户：<a href=\"/account/16/\">claimed13</a></span>\n<div class=\"intro\">\n\n<p>\n  YLinux 社区研究中文计算机科学，不只是 GNU/Linux 。中文计算机科学应该是这样：“<span class=\"ylinux-goal\">任何以中文为母语的人，都能够使用中文和计算机进行交流</span>”。始学之，未存则建之。\n</p>\n\n</div>\n\n\n<div id=\"show-update\">\n</div>\n\n      </div>\n      <!-- 结束 content -->\n\n      <!-- 开始 footer -->\n      <div id=\"footer\">\n        版权 &copy <a href=\"http://ylinux.org\">YLinux.org</a> |\n        <a href=\"/about\">关于</a> |\n        <a href=\"/contact\">联系</a> |\n      </div>\n      <!-- 结束 footer -->\n      \n    </",
+          "note": "确认站点运行与 DEBUG 状态"
+        },
+        {
+          "method": "GET",
+          "path": "/xmlrpc/",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\"\n\"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\n\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"zh\" lang=\"zh\">\n\n  <head>\n    <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/>\n    <meta name=\"google-site-verification\" content=\"2dFdZjchnNfxrEjgxT9Uj_oeqHOtAcEykLwQZ5HCbSY\" />\n    <link REL=\"SHORTCUT ICON\" HREF=\"/ymedia/images/favicon.ico\">\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/main.css\" />\n    <link rel=\"stylesheet\" href=\"/ymedia/themes/default/home.css\" />\n    XML-RPC Service\n    <link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS 2.0\" href=\"/wiki/topic/news/\" />\n    <script type=\"text/javascript\" src=\"/ymedia/js/jquery-1.6.2.min.js\" ></script>\n    <script type=\"text/javascript\" src=\"/ymedia/js/ylinux.js\" ></script>\n  </head>\n\n  <!-- body 用 container 包容，分4块： header,navigator,content,footer -->  \n  <body>\n    <div id=\"container\">\n\n      <div id=\"header\">\n\n        <div id=\"logo\"><a href=\"/\"><img src=\"/ymedia/images/ylinux-logo.gif\" alt=\"YLinux\"/></a></div>\n        <div id=\"welcome\"><span>我们不只关注 GNU/Linux ！</span></div>\n\n        <div class=\"right\">\n\n          <div id=\"tools\">\n            <form method=\"get\" action=\"http://www.google.com/search\" target=\"google_window\">\n              <input type=\"text\" name=\"as_q\" size=\"16\" maxlength=\"255\" value=\"\" id=\"s\"/>\n              <input type=\"image\" src=\"/ymedia/images/btn_search_box.gif\" width=\"27\" height=\"24\" id=\"go\" alt=\"Search\" title=\"Search\" />\n              <!--<input type=\"submit\" name=\"sa\" value=\"搜索\"/>-->\n              <input name=\"as_sitesearch\" value=\"ylinux.org\" type=\"hidden\"/>\n              <input name=\"newwindow\" value=\"1\" type=\"hidden\"/>\n              <input name=\"complete\" value=\"1\" type=\"hidden\"/>\n              <input name=\"forid\" value=\"zh-CN\" type=\"hidden\"/>\n              <input type=\"hidden\" name=\"num\" value=\"10\"/>\n              <input name=\"btnG\" value=\"Google+%E6%90%9C%E7%B4%A2&\" type=\"hidden\"/>\n              <input name=\"as_ft\" value=\"1\" type=\"hidden\"/>\n              <input name=\"as_qdr\" value=\"all\" type=\"hidden\"/>\n              <input name=\"as_occt\" value=\"any\" type=\"hidden\"/>\n              <input name=\"as_dt\" value=\"i\" type=\"hidden\"/>\n            </form>\n          </div>\n\n          <div id=\"account\">\n            \n            <!--<a href=\"/account/login/\">登录</a> <a href=\"/account/register/\"><b>注册</b></a>-->\n            <span id=\"login\"><button type=\"button\" onclick=\"javascript: ajax_create_login()\">登录</button></span>\n            <span id=\"register\"><button type=\"button\">注册</button></span>\n            \n          </div>\n\n        </div>\n\n        <div id=\"navigator\">\n          <span>\n            <a href=\"/\" title=\"YLinux.org 的主页\">首页</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">新闻</a>\n            <a href=\"/me\" title=\"此部分还在开发中 ...\">ME</a>\n            <a href=\"/coding\" title=\"此部分还在开发中 ...\">项目</a>\n            <a href=\"/wiki\" title=\"综合知识之库\">知识库</a>\n          </span>\n          <a href=\"/wiki/topic/news/\"><img src=\"/ymedia/images/feed.gif\" alt=\"订阅最近动态\"/></a>\n        </div>\n\n      </div>\n      <!-- 结束 header -->\n\n\n\n      <!-- 开始 content -->\n      <div id=\"content\">\n      \n<h2>XML-RPC Service</h2>\n\n<p>You need to invoke this service using an XML-RPC Client.</p>\n\n<h3>The following methods are available :</h3>\n\n\n<div class=\"functions\">\n  <h4>delete_all_topic</h4>\n  <div class=\"function_desc\">\n    <strong>Types of arguments :</strong> string, string\n    <br />\n    <strong>Type of return :</strong> string\n    <br />\n    <pre class=\"function_doc\">delete all topic</pre>\n  </div>\n</div>\n\n<div class=\"functions\">\n  <h4>delete_topic</h4>\n  <div class=\"function_desc\">\n    <strong>Types of arguments :</strong> string, string, string\n    <br />\n    <strong>Type of return :</strong> string\n    <br />\n    <pre class=\"function_doc\">delete one topic</pre>\n  </div>\n</div>\n\n<div class=\"functions\">\n  <h4>metaWeblog.editPost</h4>\n  <div class=\"function_desc\">\n    <strong>Types of arg",
+          "note": "确认 XML-RPC 端点对外暴露及其注册方法列表（只读 GET）"
+        },
+        {
+          "method": "GET",
+          "path": "/ymedia/",
+          "status": 200,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "\n<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"en\" lang=\"en\">\n  <head>\n    <meta http-equiv=\"Content-type\" content=\"text/html; charset=utf-8\" />\n    <meta http-equiv=\"Content-Language\" content=\"en-us\" />\n    <meta name=\"robots\" content=\"NONE,NOARCHIVE\" />\n    <title>Index of /</title>\n  </head>\n  <body>\n    <h1>Index of /</h1>\n    <ul>\n      \n      \n      <li><a href=\"robots.txt\">robots.txt</a></li>\n      \n      <li><a href=\"bbs/\">bbs/</a></li>\n      \n      <li><a href=\"themes/\">themes/</a></li>\n      \n      <li><a href=\"images/\">images/</a></li>\n      \n      <li><a href=\"js/\">js/</a></li>\n      \n      <li><a href=\"1g1gasset/\">1g1gasset/</a></li>\n      \n      <li><a href=\"ydata/\">ydata/</a></li>\n      \n    </ul>\n  </body>\n</html>\n",
+          "note": "验证 DEBUG=True 下 django.views.static.serve show_indexes 目录列表泄露"
+        }
+      ],
+      "final": {
+        "summary": "本次对 ylinux_old-master（Python 2 / Django 1.x 风格的论坛+知识库站点）做了定向白盒审计，已登记 3 条发现并保留 1 条待补充字段的草稿。\n\n已提交发现：\n1) F-001 [xss/high] 存储型 XSS：wiki 回复正文以 markup='none' 保存，Post.save() 的 'none' 分支调用 Markdown(extensions=['fenced_code']).convert(ylinux_text_filter(body)) 且未传 safe_mode（lib/markdown 默认 safe_mode=False），ylinux_text_filter 只做 [A:ID]/[W:ID]/[I:ID] 替换不转义，最终 body_html 在 templates/wiki/topic.html:54/59、post.html:12、editPostAJAX.html:19、replayAJAX.html:16、app/wiki/utils.py:18 以 |safe 输出 → 任何登录用户在任意帖子植入 JS，可在浏览者（含管理员）浏览器执行。\n2) F-002 [xss/high，已动态验证] 反射型 XSS：/account/password/reset/<key>/ 在 Register 不存在时用 HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key) 直接拼接 URL 路径参数；register 视图（app/account/views.py:102）同样写法。http_probe 实测 GET 返回 403 且响应体为 <h1>错误的 Key ： <script>alert(1)</script> </h1>，未被转义。\n3) F-003 [access_control/high，代码核实] IDOR：app/wiki/views.py editPostAJAX 只有 @login_required，取到 postID 后无 post.user==request.user 归属校验、无 catalog.has_access，直接把 POST body 存入并 save()，任意登录用户可读改全站任意帖子。同文件 edit_topic(:217)/manage_topic(:242) 都有归属校验，佐证此处为遗漏。\n\n已做动态交叉验证（全部只读 http_probe）：GET / → 200 正常；GET /account/password/reset/<script>…</script>/ → 403 且 payload 原样回显；GET /ymedia/ → 200 返回 Django static serve 的 “Index of /” 目录列表（robots.txt, bbs/, themes/, images/, js/, 1g1gasset/, ydata/），证实 settings.py:18 DEBUG=True + urls.py:59-63 show_indexes=True 生效；GET /xmlrpc/ → 200 渲染 XML-RPC 方法文档页，证实 XMLRPC_DEBUG=True 且 /xmlrpc/ 端点对外暴露（settings.py:164-174 注册了 delete_topic/delete_all_topic/new_media/new_topic/edit_topic 等方法，new_media 用 open(target_path,'w') 直接写文件）。\n\n因轮次预算耗尽，以下已核实但未及提交的候选项需人工复核：\n- misconfiguration/medium：DEBUG=True + static.serve(show_indexes=True) 造成 /ymedia/ 目录列举与调试信息泄露（已实测，证据见上，草稿已写但提交时缺 cwe 字段）。\n- lib/ylinux_xmlrpc.py: 方法只做 authenticate(username,password) 不校验权限 → 任意普通账号可 delete_all_topic 删除全站主题（批量破坏）；new_media 中 file_name/dated_path 直接拼入 open(target_path,'w').write(file_data) 且硬编码相对路径 'img'（未导入 settings），存在路径穿越/任意写入与 NameError 风险。\n- app/admin/views.py:359-365 reboot()：os.system('killall -u %s' % user) 使用 os.popen 输出的当前用户（不可直接注入，但属危险的自杀式操作且仅靠 delete_catalog 权限保护）。\n- app/ylab/views.py:37-46 update_post_profile()、app/ydata/views.py:117 download_attachment()：无认证的批量写库/下载接口（download_attachment 还会因硬编码 request.META['HTTP_USER_AGENT'] 令无 UA 请求 500）。\n- app/account/models.py:364-367、427-430：激活/重置 key 用 sha1(random.random()[0:5] 盐 + email) 生成，随机源弱且无过期时间；app/sessions/models.py:60-71 与会话签名用 md5(pickled+SECRET_KEY)，SECRET_KEY 硬编码在仓库（settings.py:79），可离线构造任意 session；密码重置 key 与注册 key 复用同一 activation_key 字段，注册成功后置为 'ALREADY_ACTIVATED'，重置密码时若该 Register 已激活会复现旧 key。\n- app/wiki/views.py:247 `if type is \"delete\"` 用 is 比较字符串（逻辑缺陷，可能导致删除分支不生效/误判）。",
+        "coverage": "已阅读并分析：settings.py（全量）、urls.py（全量）、app/account/{views.py, models.py(部分), forms.py, urls.py, decorators.py, __init__.py}、app/wiki/{views.py, urls.py, utils.py}、app/ydata/{views.py, forms.py, models.py, util.py, urls.py}、app/admin/{views.py(320-481), urls.py}、app/ylab/{views.py, urls.py}、app/home/views.py、app/sessions/{models.py, middleware.py}、lib/ylinux_xmlrpc.py、lib/markdown/__init__.py（__init__ 与 safe_mode 相关）、templates/wiki/topic.html，以及 AST 扫描给出的 31 条线索中所有模板 |safe 点与 AUTH/deserialization/COMMAND_INJECTION 线索。\n\n已执行的动态验证（只读 GET）：/、/ymedia/、/xmlrpc/、/account/password/reset/<payload>/。\n\n未覆盖/未完成：app/bbs、app/blog、app/me 的视图与模板；app/admin/views.py 前半部分（权限/用户/组管理视图）；app/ydata/models.py Attachment 的 get_absolute_path/download 逻辑与 CSRF 全局配置（本项目 middleware 无 CsrfViewMiddleware，所有写操作均无 CSRF 防护，但未逐点提交）；Markdown 扩展 fenced_code 的代码块内容是否也被放行原始 HTML 未做动态验证（审计环境禁止提交表单）。",
+        "open_questions": "1) 环境未提供浏览器截图工具，所有 HIGH 级发现的 verification.screenshot 用 http_probe 原始响应文本/代码审查记录路径替代，需人工补截图。2) F-001 的存储型 XSS 未做动态验证（需登录 + 提交表单，超出只读约束），仅完成代码数据流核实。3) misconfiguration/DEBUG+/ymedia/ 目录列举已实测但提交时因缺 cwe 字段失败，待重提（cwe=CWE-489，cvss 5.3）。4) XML-RPC delete_all_topic / new_media 的写文件路径与权限模型需进一步确认（has_auth 只验证凭据，不校验 is_superuser/permission）。5) 本项目完全无 CSRF 中间件，是否需要单独作为一条 csrf 发现提交需裁决。"
+      },
+      "started_at": "2026-12-31T01:45:58+08:00",
+      "finished_at": "2026-12-31T01:48:07+08:00"
+    },
+    "reviewer": {
+      "role": "reviewer",
+      "turns": 21,
+      "stop_reason": "finished",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 414318,
+        "completion_tokens": 6586,
+        "total_tokens": 420904
+      },
+      "stats": {
+        "http_probe": 3,
+        "submit_review": 3,
+        "finish_review": 1
+      },
+      "files_read": {
+        "app/wiki/views.py": 467,
+        "app/ydata/models.py": 452,
+        "templates/wiki/topic.html": 69,
+        "lib/markdown/__init__.py": 230,
+        "app/wiki/urls.py": 60,
+        "app/account/urls.py": 17,
+        "app/wiki/utils.py": 36,
+        "app/account/views.py": 235,
+        "app/account/decorators.py": 82,
+        "app/ydata/util.py": 160,
+        "templates/wiki/post.html": 14
+      },
+      "probes": [
+        {
+          "method": "GET",
+          "path": "/account/password/reset/%3Cscript%3Ealert(1)%3C/script%3E/",
+          "status": 403,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<h1>错误的 Key ： <script>alert(1)</script> </h1>",
+          "note": "验证 F-002 密码重置反射型 XSS：key 是否原样回显"
+        },
+        {
+          "method": "GET",
+          "path": "/account/register/%3Cimg%20src=x%20onerror=alert(1)%3E/",
+          "status": 403,
+          "location": "",
+          "content_type": "text/html; charset=utf-8",
+          "body": "<h1>错误的 Key ： <img src=x onerror=alert(1)> </h1>",
+          "note": "验证 register 分支同源反射 XSS"
+        },
+        {
+          "method": "GET",
+          "path": "/wiki/post/1/editAJAX/",
+          "status": 302,
+          "location": "http://192.168.229.128:8001/account/login/?next=/wiki/post/1/editAJAX/",
+          "content_type": "text/html; charset=utf-8",
+          "body": "",
+          "note": "验证 F-003：未登录访问 editPostAJAX 是否被 login_required 拦截（应为 302 到登录页）"
+        }
+      ],
+      "final": {
+        "summary": "三条发现全部复核为 confirmed，但两处 severity 定级偏高、一处 PoC 可复现性细节需修正。\\n\\nF-001（存储型 XSS，critical/CVSS 9.6）：链路完全成立——wiki/views.py:435 与 ydata/forms.py:46 硬编码 markup='none'；ydata/models.py:258-260 的 'none' 分支 Markdown(...).convert(ylinux_text_filter(body)) 未传 safe_mode（lib/markdown/__init__.py:188 默认 False，postprocessors/inlinepatterns 仅在 safeMode 为真时处理原始 HTML）；ylinux_text_filter 只做引用替换不转义；templates/wiki/{topic,post,editPostAJAX,replayAJAX}.html 与 wiki/utils.py:18 均 |safe 输出。建议将 CVSS 从 9.6 下调（S:C 无依据，脚本仍在同源执行），定为 high 更贴切；PoC 的 curl 未携带 CSRF token（模板走 RequestContext），若启用 CsrfViewMiddleware 会 403，且需选未锁定主题。\\n\\nF-002（反射型 XSS，medium/6.0）：我自行用 http_probe 复现，GET /account/password/reset/%3Cscript%3Ealert(1)%3C/script%3E/ 返回 403 且响应体为 `<h1>错误的 Key ： <script>alert(1)</script> </h1>`；/account/register/%3Cimg%20src=x%20onerror=alert(1)%3E/ 同样原样回显。视图无 login_required，路由 `(?P<key>.+)` 允许标签字符（/ 需 %2F 编码），定级合理；verification 标 verified 与实测一致。\\n\\nF-003（editPostAJAX IDOR，high/8.5）：确认仅 @login_required（实测未登录访问 302 到登录页），无 post.user 归属校验与 catalog.has_access，POST 直接覆盖他人 post.body 并更新 topic/catalog.last_post；同文件 edit_topic/manage_topic/del_post 均有归属校验，属遗漏。建议评分略降（S:C 无依据），且项目默认未启用 CSRF 中间件，故 PoC 可直接工作。\\n\\n共同问题：三条的 PoC 均依赖写请求，在只读约束下无法动态闭环，其中 F-002 已由我实测确认，F-001/F-003 仍为静态推断（第一轮如实标注 partially_verified，未冒称已验证）。",
+        "coverage": "app/wiki/views.py（1-100、200-300、400-467）、app/wiki/urls.py、app/wiki/utils.py、app/ydata/models.py（120-200、235-300、380-452）、app/ydata/forms.py（markup 相关行）、app/ydata/util.py（render_to/render_to_response、urlize 与 ExcludeTagsHTMLParser）、app/account/views.py（85-130、190-235）、app/account/urls.py、app/account/decorators.py、templates/wiki/topic.html、post.html、lib/markdown/__init__.py（170-230 与 safe_mode 用法 grep）、全仓 grep Csrf；动态验证：http_probe /account/password/reset/<script>/、/account/register/<img>/、/wiki/post/1/editAJAX/（未登录 302）。"
+      },
+      "started_at": "2026-12-31T01:48:07+08:00",
+      "finished_at": "2026-12-31T01:48:47+08:00"
+    }
+  },
+  "config": {
+    "repo": "D:\\code\\aiAgent_my_proj\\SEC4AI\\ylinux_old-master",
+    "model": "deepseek-v4.1-flash-1214",
+    "api_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "live_url": "http://192.168.229.128:8001",
+    "enable_review": true,
+    "max_turns": 36,
+    "review_max_turns": 40,
+    "file_count": 345
+  },
+  "reviews": [
+    {
+      "finding_id": "F-001",
+      "verdict": "confirmed",
+      "reason": "独立核对了整条链路：(1) app/wiki/views.py:432 取 request.POST.get(\"body\", None)，:435 以 markup='none' 建立 Post 并 save()，仅校验长度≥2，无任何过滤；AddPostForm（app/ydata/forms.py:46）同样硬编码 markup='none'。(2) app/ydata/models.py:258-260 的 'none' 分支调用 Markdown(extensions=['fenced_code']).convert(ylinux_text_filter(self.body))，未传 safe_mode；lib/markdown/__init__.py:188 默认 safe_mode=False，且只有 inlinepatterns.py:270 / postprocessors.py:47 在 self.markdown.safeMode 为真时才转义原始 HTML，故 raw HTML 经 HtmlBlockPreprocessor/htmlStash 原样保留。(3) ylinux_text_filter（app/ydata/models.py:396-452）只做 [A:]/[W:]/[I:] 引用替换，不做 HTML 转义，且它自己还会把库内 name 直接拼进 HTML，进一步证明无净化。(4) 输出侧模板均用 |safe：templates/wiki/topic.html:54、post.html:12、editPostAJAX.html:19、replayAJAX.html:16、app/wiki/utils.py:18 的 POST_MAIN，Django 自动转义被关闭。因此普通登录用户在可访问 Catalog 下发帖即可注入脚本，属存储型 XSS，成立。两点修正意见（不影响确认）：a) CVSS 9.6/critical 偏高——攻击者脚本仅在受害者浏览器上下文执行（S:C 无依据，仍是同一源站），且 HttpOnly Cookie 情形下需另行取 session；建议下调为 high（约 7-8）更贴切；b) poc 第 2 步未带 CSRF token，而模板渲染走 RequestContext(request)，若启用 CsrfViewMiddleware 该 curl 请求会被 403 拒绝，需先在 payload 中带上 csrftoken；另外 replayAJAX 对 topic.closed 的判定在 POST 分支内生效，PoC 需选未锁定主题并确保请求 body 非空，这些是 PoC 层面的疏漏而非漏洞本身不成立。verification 标注为 partially_verified（仅静态），与实际状态一致，未冒充已验证。",
+      "evidence": [
+        {
+          "path": "app/ydata/models.py",
+          "line": 258,
+          "end_line": 260,
+          "quote": "        elif self.markup == 'none':\n            #self.body_html = self.body\n            self.body_html = Markdown(extensions=['fenced_code']).convert(ylinux_text_filter(self.body))"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 435,
+          "end_line": 435,
+          "quote": "        post = Post(topic = topic, user = request.user, user_ip = ip, markup = 'none', body = post_body, parent = parent_post)"
+        },
+        {
+          "path": "app/wiki/utils.py",
+          "line": 18,
+          "end_line": 18,
+          "quote": "  <p>{{ post.body_html|safe }}</p>"
+        }
+      ]
+    },
+    {
+      "finding_id": "F-002",
+      "verdict": "confirmed",
+      "reason": "独立复核并自行动态验证：app/account/urls.py:13 的路由 `^(?P<key>.+)/$` 无字符白名单，app/account/views.py:201-208 的 password_reset 未加 login_required，激活码查不到时直接 `return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)`，绕过模板自动转义。我用 http_probe 亲自发送 GET /account/password/reset/%3Cscript%3Ealert(1)%3C/script%3E/，返回 403 且 Content-Type: text/html，响应体确为 `<h1>错误的 Key ： <script>alert(1)</script> </h1>`；再测 /account/register/%3Cimg%20src=x%20onerror=alert(1)%3E/ 同样原样回显，说明 app/account/views.py:102 的同模式确实存在。注意 URL 中 `/` 需百分号编码 %2F 才能通过正则并最终解码为 `<script>`/`</script>`，该细节第一轮的说明略有含糊，但实测可行。影响为未认证的反射型 XSS（受害者需点击链接），medium/6.0 的定级与 S:C 之类的说明（同源执行，Changed 严格来说偏高）大体合理，不构成夸大。verification 的 status=verified 与 method=http_probe 与我复现结果一致，未冒称浏览器验证。",
+      "evidence": [
+        {
+          "path": "app/account/views.py",
+          "line": 206,
+          "end_line": 208,
+          "quote": "        register = Register.objects.get(activation_key=key)\n    except Register.DoesNotExist:\n        return HttpResponseForbidden(u'<h1>错误的 Key ： %s </h1>' % key)"
+        },
+        {
+          "path": "app/account/urls.py",
+          "line": 13,
+          "end_line": 13,
+          "quote": "    url(r'^password/reset/(?P<key>.+)/$', 'password_reset', name='password_reset'),"
+        }
+      ]
+    },
+    {
+      "finding_id": "F-003",
+      "verdict": "confirmed",
+      "reason": "独立核对：app/wiki/views.py:447-467 的 editPostAJAX 仅装饰 @login_required（我实测未登录 GET /wiki/post/1/editAJAX/ 返回 302 到 /account/login/?next=...，说明确为“需登录但无进一步授权”），随后 get_object_or_404(Post, pk=postID) 后没有任何 post.user == request.user 判断，也没有 catalog.has_access 检查，POST 分支直接把请求 body 写入 post.body 并 save()，触发 Post.save() 重新生成 body_html；同时 post.topic.last_post / catalog.last_post 也被无条件改写。对照同一文件，edit_topic(:217)、manage_topic(:242) 和 del_post(:277) 都有 `if ...user != request.user: return HttpResponseForbidden(...)`，可见是遗漏而非全局设计。路由 app/wiki/urls.py:54 用 \\d+ 暴露自增 ID，可枚举。因此任意登录用户可读写他人帖子，属 CWE-639 越权，成立。修正意见：cvss 8.5 略高（S:C 缺乏依据，同一应用内对象越权），建议 high（7-8）；remediation 里提到的 CSRF 防护在本项目默认未启用（settings/全仓仅在 lib/django_xmlrpc 有 csrf_exempt，无 CsrfViewMiddleware），故 PoC 的 curl 可直接工作，这一点是准确的。第一轮 verification 标为 partially_verified 且说明未做写操作，与实际一致。",
+      "evidence": [
+        {
+          "path": "app/wiki/views.py",
+          "line": 451,
+          "end_line": 451,
+          "quote": "    post = get_object_or_404(Post, pk = postID)"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 459,
+          "end_line": 460,
+          "quote": "    post.body = post_body\n    post.save()"
+        },
+        {
+          "path": "app/wiki/views.py",
+          "line": 277,
+          "end_line": 277,
+          "quote": "    if post.user != request.user:"
+        }
+      ]
+    }
+  ],
+  "finding_counts": {
+    "total": 3,
+    "by_severity": {
+      "critical": 1,
+      "medium": 1,
+      "high": 1
+    },
+    "by_verdict": {
+      "confirmed": 3
+    }
+  }
+}
