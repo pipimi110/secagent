@@ -1,0 +1,79 @@
+id: access_control
+name: "访问控制"
+owasp_refs: ["ASVS V4", "OWASP Top 10 A01:2021"]
+applicable_when:
+  - "项目有用户角色或权限区分"
+  - "存在数据修改操作（create/update/delete）"
+  - "存在文件上传/下载功能"
+  - "有管理后台或API接口"
+
+checks:
+  - id: AC-001
+    title: "对象级授权检查（防IDOR）"
+    owasp: "ASVS V4.2.1"
+    description: "修改/删除/查看对象的接口必须验证当前用户是该对象的所有者或具有管理权限。不能仅靠@login_required。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "对比同类函数：有的有ownership check，有的没有"
+      - "检查edit/update/delete视图是否比较obj.user和request.user"
+      - "检查通过ID直接访问资源的接口是否有归属验证"
+
+  - id: AC-002
+    title: "功能级授权检查"
+    owasp: "ASVS V4.1.1"
+    description: "敏感操作（管理、删除、批量修改、重启服务）需要对应的细粒度权限检查，不能仅用通用登录或过于宽泛的权限。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "检查admin操作的permission_required粒度是否合理"
+      - "检查是否有未加任何auth装饰器的写操作视图"
+      - "检查批量操作（遍历所有对象的视图）是否有权限保护"
+
+  - id: AC-003
+    title: "CSRF防护"
+    owasp: "ASVS V4.3.1"
+    description: "所有状态变更请求（POST/PUT/DELETE）必须有CSRF token验证。GET请求不应产生副作用。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "检查settings中是否启用CsrfViewMiddleware"
+      - "检查模板表单是否包含csrf_token标签"
+      - "检查是否有GET请求执行写操作（如delete via GET link）"
+
+  - id: AC-004
+    title: "文件上传访问控制"
+    owasp: "ASVS V4.4.1"
+    description: "文件上传接口需要认证+授权。上传目录不可被直接执行。上传文件名经过sanitize。文件大小/类型有限制。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "检查upload视图是否有auth装饰器"
+      - "检查文件名是否调用basename/sanitize"
+      - "检查上传目录是否在web root之外或有执行限制"
+      - "检查是否有文件类型白名单"
+
+  - id: AC-005
+    title: "文件下载/资源访问控制"
+    owasp: "ASVS V4.4.2"
+    description: "文件下载和资源访问接口需要验证用户对目标资源的访问权限，不能仅凭ID直接获取。"
+    severity_if_violated: MEDIUM
+    verification_hints:
+      - "检查download/attachment视图是否有auth+ownership检查"
+      - "检查静态/media文件目录是否开启了目录列表"
+      - "检查是否可以通过枚举ID访问他人资源"
+
+  - id: AC-006
+    title: "API接口认证与授权分离"
+    owasp: "ASVS V4.1.3"
+    description: "API接口（XML-RPC/REST/RPC）不仅验证身份（authentication），还要验证操作权限（authorization）。普通用户不应能执行管理级API操作。"
+    severity_if_violated: CRITICAL
+    verification_hints:
+      - "检查API方法是否只验证凭证不检查角色/权限"
+      - "检查delete_all/batch操作是否有额外的权限要求"
+      - "检查API是否暴露了方法列表给未认证用户"
+
+  - id: AC-007
+    title: "目录/数据隔离"
+    owasp: "ASVS V4.2.2"
+    description: "多租户/多目录系统中，用户只能访问自己所属目录/分组的数据。Catalog/group级别的访问控制需要在每个操作中检查。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "检查has_access/catalog权限是否在创建/编辑/删除时都验证"
+      - "检查是否有绕过目录权限的直接ID访问路径"

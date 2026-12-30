@@ -1,0 +1,36 @@
+{
+  "tool": "SecAgent-Biz",
+  "version": "0.1.0",
+  "generated_at": "2026-12-31T01:02:09+08:00",
+  "elapsed_seconds": 917.03,
+  "target_commit": "unknown",
+  "mode": "biz",
+  "stages": {
+    "stage1": {
+      "turns": 76,
+      "findings": 0
+    },
+    "stage3": {
+      "turns": 80,
+      "findings": 16
+    },
+    "stage4": {
+      "turns": 62,
+      "findings": 0
+    }
+  },
+  "config": {
+    "repo": "D:\\code\\aiAgent_my_proj\\SEC4AI\\ylinux_old-master",
+    "model": "deepseek-v4.1-flash-1214",
+    "live_url": "http://192.168.229.128:8001",
+    "max_turns": 80
+  },
+  "finding_counts": {
+    "total": 16,
+    "by_severity": {
+      "medium": 6,
+      "critical": 2,
+      "high": 8
+    }
+  }
+}

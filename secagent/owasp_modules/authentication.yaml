@@ -1,0 +1,68 @@
+id: authentication
+name: "认证安全"
+owasp_refs: ["ASVS V2", "OWASP Top 10 A07:2021"]
+applicable_when:
+  - "项目有用户登录/注册功能"
+  - "项目有API认证机制"
+  - "项目有密码重置/激活流程"
+
+checks:
+  - id: AUTH-001
+    title: "密码存储使用强哈希算法"
+    owasp: "ASVS V2.4.1"
+    description: "验证密码是否使用bcrypt/scrypt/argon2/PBKDF2等慢哈希算法，而非MD5/SHA1/plain。检查set_password/hash_password等函数的实现。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "搜索set_password、hash_password、password_hash等函数"
+      - "检查是否使用random/random.random生成盐值（不安全）"
+      - "检查盐值长度是否足够（>=16字节）"
+
+  - id: AUTH-002
+    title: "认证失败响应不泄露账户存在性"
+    owasp: "ASVS V2.5.3"
+    description: "登录/注册/密码重置的失败响应不应区分'用户不存在'和'密码错误/已注册'。所有失败场景应返回相同的通用消息。"
+    severity_if_violated: MEDIUM
+    verification_hints:
+      - "对比登录成功和失败的响应内容"
+      - "检查注册流程对已存在邮箱的响应"
+      - "检查密码重置对不存在邮箱的响应"
+
+  - id: AUTH-003
+    title: "会话令牌/激活密钥使用CSPRNG生成"
+    owasp: "ASVS V3.2.1"
+    description: "session token、activation key、reset token等安全敏感随机值必须使用密码学安全的随机数生成器（os.urandom/secrets/token_hex），不能使用random.random/Math.random。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "搜索random.random、randint、choice用于安全令牌的场景"
+      - "检查token/key生成的熵源"
+      - "检查token长度是否足够（>=128 bit）"
+
+  - id: AUTH-004
+    title: "密码重置/激活令牌有时效性和一次性使用"
+    owasp: "ASVS V2.3.1"
+    description: "密码重置链接和账户激活链接应有过期时间，且使用后应立即失效，不可重复使用。"
+    severity_if_violated: MEDIUM
+    verification_hints:
+      - "检查token是否有timestamp/expiry字段"
+      - "检查token使用后是否被删除或标记为已用"
+      - "检查是否存在常量token（如ALREADY_ACTIVATED）可被重用"
+
+  - id: AUTH-005
+    title: "登录接口有暴力破解防护"
+    owasp: "ASVS V2.1.7"
+    description: "登录/AJAX登录接口应有速率限制、账户锁定或CAPTCHA等防暴力破解措施。"
+    severity_if_violated: MEDIUM
+    verification_hints:
+      - "检查login/ajax_login视图是否有rate limit装饰器"
+      - "检查是否有failed login counter"
+      - "检查是否有account lockout逻辑"
+
+  - id: AUTH-006
+    title: "凭据不以明文传输或存储"
+    owasp: "ASVS V2.4.4"
+    description: "密码不在URL/GET参数中传输，不以明文存储在数据库/日志/响应中。API认证不使用明文密码作为参数。"
+    severity_if_violated: HIGH
+    verification_hints:
+      - "检查XML-RPC/API是否以明文传递密码参数"
+      - "检查日志/print语句是否输出密码"
+      - "检查Form是否使用PasswordInput widget"

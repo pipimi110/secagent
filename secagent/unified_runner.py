@@ -443,51 +443,81 @@ def run_biz_pipeline(
             f"# 阶段一：项目画像\n\n{profile_text}\n", encoding="utf-8")
         print(f"[Biz/Stage 1] Done: {s1_result['turns']} turns")
 
-        # ── Stage 2: 编写规则 + 搜集信息 ──
-        s2_result = _run_executor_stage(
-            stage_name="stage2_scan",
-            system_prompt=system_base,
-            user_prompt=(
-                f"基于以下项目画像：\n\n{profile_text}\n\n"
-                "你的任务：编写扫描规则来搜集安全相关信息。\n\n"
-                "1. 根据这个项目的特点（认证模型、数据流、API设计等），判断哪些安全属性需要检查\n"
-                "2. 用 compile_rule 注册能检测违规模式的规则\n"
-                "3. 用 run_custom_scan 在全项目中执行每条规则\n"
-                "4. 必要时用 read_file/search 补充上下文\n\n"
-                "输出所有扫描结果的摘要，按类别组织。"
-            ),
-            config=config, llm=llm, out=out,
-            max_turns=80, verbose=verbose, trace_file=trace_file,
-            allowed_tools=["read_file", "search", "list_files", "compile_rule", "run_custom_scan"],
-        )
-        stage_results["stage2"] = s2_result
-        scan_text = s2_result["final_text"]
+        # ── Stage 1.5: OWASP Module Selection + Checklist Init (code, not LLM) ──
+        print("[Biz/Stage 1.5] Selecting OWASP modules and building checklist...")
+        from .owasp_loader import select_modules, build_checklist, format_checklist_for_prompt
+        
+        selected_modules = select_modules(profile_text)
+        print(f"  Selected modules: {selected_modules}")
+        
+        # Load main findings from KB if available
+        main_findings = None
+        kb_path = out / "kb.json"
+        if kb_path.exists():
+            try:
+                kb_data_existing = json.loads(kb_path.read_text(encoding="utf-8"))
+                main_findings = kb_data_existing.get("main_findings", [])
+            except Exception:
+                pass
+        
+        checklist = build_checklist(selected_modules, main_findings)
+        _write_json(out / "owasp_checklist.json", checklist)
+        
+        # Save to KB
+        kb_data = {}
+        if kb_path.exists():
+            try:
+                kb_data = json.loads(kb_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        kb_data["owasp_checklist"] = checklist
+        kb_data["project_profile"] = profile_text
+        kb_path.write_text(json.dumps(kb_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        
+        checklist_text = format_checklist_for_prompt(checklist)
         (out / "stage2_report.md").write_text(
-            f"# 阶段二：规则扫描结果\n\n{scan_text}\n", encoding="utf-8")
-        print(f"[Biz/Stage 2] Done: {s2_result['turns']} turns")
+            f"# 阶段二：OWASP 检查清单初始化\n\n"
+            f"选中模块: {', '.join(selected_modules)}\n\n"
+            f"{checklist_text}\n", encoding="utf-8")
+        print(f"  Checklist: {checklist['summary']['total']} total, "
+              f"{checklist['summary']['pending']} pending, "
+              f"{checklist['summary']['covered_by_main']} covered by main")
 
-        # ── Stage 3: 分析验证 + 提交发现 ──
+        # ── Stage 3: OWASP Checklist Verification ──
         s3_result = _run_executor_stage(
-            stage_name="stage3_analyze",
-            system_prompt="你是安全分析师。审查扫描结果和代码证据，对确认的漏洞提交完整的 CVSS 评分和证据。所有输出使用中文。",
+            stage_name="stage3_verify",
+            system_prompt=(
+                "你是安全分析师。按照 OWASP 检查清单逐项验证项目的安全性。"
+                "所有输出使用中文。"
+            ),
             user_prompt=(
-                f"项目画像：\n{profile_text}\n\n"
-                f"扫描结果：\n{scan_text}\n\n"
-                "逐条审查扫描发现：\n"
-                "1. 用 read_file 验证代码上下文\n"
-                "2. 确认为真实漏洞 → 立即 submit_finding\n"
-                "3. 确认为误报 → 跳过并记录原因\n"
-                "4. 验证一条就提交一条，不要攒着\n\n"
+                f"## 项目画像\n{profile_text}\n\n"
+                f"{checklist_text}\n\n"
+                "## 你的任务\n"
+                "对上述每个待验证(pending)的检查项：\n"
+                "1. 用 read_file/search/http_probe 查看实际代码\n"
+                "2. 判断该项目是否满足此安全要求\n"
+                "3. 如果违反 → 立即 submit_finding，在 description 中标注 OWASP 编号(如 ASVS V4.2.1)\n"
+                "4. 如果满足 → 用 save_state 更新该检查项状态为 satisfied\n"
+                "5. 验证一项就处理一项，不要攒着\n\n"
+                "你可以自由选择验证方式：\n"
+                "- 模式可能在多处出现 → compile_rule + run_custom_scan\n"
+                "- 只涉及少数函数 → 直接 read_file\n"
+                "- 需要运行时确认 → http_probe\n\n"
                 "每条 finding 必须包含 cvss_vector、cvss_explanations、poc、verification。"
             ),
             config=config, llm=llm, out=out,
             max_turns=80, verbose=verbose, trace_file=trace_file,
-            allowed_tools=["read_file", "search", "http_probe", "submit_finding"],
+            allowed_tools=[
+                "read_file", "search", "list_files", "http_probe",
+                "compile_rule", "run_custom_scan",
+                "submit_finding", "save_state", "load_state",
+            ],
         )
         stage_results["stage3"] = s3_result
         findings = s3_result["findings"]
         (out / "stage3_report.md").write_text(
-            f"# 阶段三：已确认的发现\n\n"
+            f"# 阶段三：OWASP 检查项验证结果\n\n"
             f"共提交 {len(findings)} 条发现\n\n"
             + s3_result["final_text"] + "\n", encoding="utf-8")
         print(f"[Biz/Stage 3] Done: {s3_result['turns']} turns, {len(findings)} findings")

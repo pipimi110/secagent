@@ -1,0 +1,237 @@
+{
+  "modules": [
+    {
+      "id": "authentication",
+      "name": "认证安全",
+      "owasp_refs": [
+        "ASVS V2",
+        "OWASP Top 10 A07:2021"
+      ]
+    },
+    {
+      "id": "access_control",
+      "name": "访问控制",
+      "owasp_refs": [
+        "ASVS V4",
+        "OWASP Top 10 A01:2021"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "AUTH-001",
+      "module": "authentication",
+      "title": "密码存储使用强哈希算法",
+      "owasp": "ASVS V2.4.1",
+      "description": "验证密码是否使用bcrypt/scrypt/argon2/PBKDF2等慢哈希算法，而非MD5/SHA1/plain。检查set_password/hash_password等函数的实现。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "搜索set_password、hash_password、password_hash等函数",
+        "检查是否使用random/random.random生成盐值（不安全）",
+        "检查盐值长度是否足够（>=16字节）"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AUTH-002",
+      "module": "authentication",
+      "title": "认证失败响应不泄露账户存在性",
+      "owasp": "ASVS V2.5.3",
+      "description": "登录/注册/密码重置的失败响应不应区分'用户不存在'和'密码错误/已注册'。所有失败场景应返回相同的通用消息。",
+      "severity_if_violated": "MEDIUM",
+      "verification_hints": [
+        "对比登录成功和失败的响应内容",
+        "检查注册流程对已存在邮箱的响应",
+        "检查密码重置对不存在邮箱的响应"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AUTH-003",
+      "module": "authentication",
+      "title": "会话令牌/激活密钥使用CSPRNG生成",
+      "owasp": "ASVS V3.2.1",
+      "description": "session token、activation key、reset token等安全敏感随机值必须使用密码学安全的随机数生成器（os.urandom/secrets/token_hex），不能使用random.random/Math.random。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "搜索random.random、randint、choice用于安全令牌的场景",
+        "检查token/key生成的熵源",
+        "检查token长度是否足够（>=128 bit）"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AUTH-004",
+      "module": "authentication",
+      "title": "密码重置/激活令牌有时效性和一次性使用",
+      "owasp": "ASVS V2.3.1",
+      "description": "密码重置链接和账户激活链接应有过期时间，且使用后应立即失效，不可重复使用。",
+      "severity_if_violated": "MEDIUM",
+      "verification_hints": [
+        "检查token是否有timestamp/expiry字段",
+        "检查token使用后是否被删除或标记为已用",
+        "检查是否存在常量token（如ALREADY_ACTIVATED）可被重用"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AUTH-005",
+      "module": "authentication",
+      "title": "登录接口有暴力破解防护",
+      "owasp": "ASVS V2.1.7",
+      "description": "登录/AJAX登录接口应有速率限制、账户锁定或CAPTCHA等防暴力破解措施。",
+      "severity_if_violated": "MEDIUM",
+      "verification_hints": [
+        "检查login/ajax_login视图是否有rate limit装饰器",
+        "检查是否有failed login counter",
+        "检查是否有account lockout逻辑"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AUTH-006",
+      "module": "authentication",
+      "title": "凭据不以明文传输或存储",
+      "owasp": "ASVS V2.4.4",
+      "description": "密码不在URL/GET参数中传输，不以明文存储在数据库/日志/响应中。API认证不使用明文密码作为参数。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "检查XML-RPC/API是否以明文传递密码参数",
+        "检查日志/print语句是否输出密码",
+        "检查Form是否使用PasswordInput widget"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-001",
+      "module": "access_control",
+      "title": "对象级授权检查（防IDOR）",
+      "owasp": "ASVS V4.2.1",
+      "description": "修改/删除/查看对象的接口必须验证当前用户是该对象的所有者或具有管理权限。不能仅靠@login_required。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "对比同类函数：有的有ownership check，有的没有",
+        "检查edit/update/delete视图是否比较obj.user和request.user",
+        "检查通过ID直接访问资源的接口是否有归属验证"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-002",
+      "module": "access_control",
+      "title": "功能级授权检查",
+      "owasp": "ASVS V4.1.1",
+      "description": "敏感操作（管理、删除、批量修改、重启服务）需要对应的细粒度权限检查，不能仅用通用登录或过于宽泛的权限。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "检查admin操作的permission_required粒度是否合理",
+        "检查是否有未加任何auth装饰器的写操作视图",
+        "检查批量操作（遍历所有对象的视图）是否有权限保护"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-003",
+      "module": "access_control",
+      "title": "CSRF防护",
+      "owasp": "ASVS V4.3.1",
+      "description": "所有状态变更请求（POST/PUT/DELETE）必须有CSRF token验证。GET请求不应产生副作用。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "检查settings中是否启用CsrfViewMiddleware",
+        "检查模板表单是否包含csrf_token标签",
+        "检查是否有GET请求执行写操作（如delete via GET link）"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-004",
+      "module": "access_control",
+      "title": "文件上传访问控制",
+      "owasp": "ASVS V4.4.1",
+      "description": "文件上传接口需要认证+授权。上传目录不可被直接执行。上传文件名经过sanitize。文件大小/类型有限制。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "检查upload视图是否有auth装饰器",
+        "检查文件名是否调用basename/sanitize",
+        "检查上传目录是否在web root之外或有执行限制",
+        "检查是否有文件类型白名单"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-005",
+      "module": "access_control",
+      "title": "文件下载/资源访问控制",
+      "owasp": "ASVS V4.4.2",
+      "description": "文件下载和资源访问接口需要验证用户对目标资源的访问权限，不能仅凭ID直接获取。",
+      "severity_if_violated": "MEDIUM",
+      "verification_hints": [
+        "检查download/attachment视图是否有auth+ownership检查",
+        "检查静态/media文件目录是否开启了目录列表",
+        "检查是否可以通过枚举ID访问他人资源"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-006",
+      "module": "access_control",
+      "title": "API接口认证与授权分离",
+      "owasp": "ASVS V4.1.3",
+      "description": "API接口（XML-RPC/REST/RPC）不仅验证身份（authentication），还要验证操作权限（authorization）。普通用户不应能执行管理级API操作。",
+      "severity_if_violated": "CRITICAL",
+      "verification_hints": [
+        "检查API方法是否只验证凭证不检查角色/权限",
+        "检查delete_all/batch操作是否有额外的权限要求",
+        "检查API是否暴露了方法列表给未认证用户"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    },
+    {
+      "id": "AC-007",
+      "module": "access_control",
+      "title": "目录/数据隔离",
+      "owasp": "ASVS V4.2.2",
+      "description": "多租户/多目录系统中，用户只能访问自己所属目录/分组的数据。Catalog/group级别的访问控制需要在每个操作中检查。",
+      "severity_if_violated": "HIGH",
+      "verification_hints": [
+        "检查has_access/catalog权限是否在创建/编辑/删除时都验证",
+        "检查是否有绕过目录权限的直接ID访问路径"
+      ],
+      "status": "pending",
+      "finding_id": null,
+      "evidence": null
+    }
+  ],
+  "summary": {
+    "total": 13,
+    "pending": 13,
+    "covered_by_main": 0,
+    "violated": 0,
+    "satisfied": 0
+  }
+}

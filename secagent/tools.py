@@ -520,6 +520,50 @@ class SecurityTools:
             output += f"  - {d}\n"
         return output
 
+    # ── Knowledge Base tools ──
+    _kb_path: Optional[Path] = None
+
+    def _get_kb_path(self) -> Path:
+        if self._kb_path is None:
+            self._kb_path = self.config.out / "kb.json"
+        return self._kb_path
+
+    def save_state(self, key: str, value: Any) -> str:
+        """Save structured data to the shared knowledge base.
+        
+        Use this to persist intermediate results between stages:
+        - project_profile, scan_results, owasp_checklist, files_read, etc.
+        Value must be JSON-serializable (dict, list, str, number, bool).
+        """
+        kb_path = self._get_kb_path()
+        kb = {}
+        if kb_path.exists():
+            try:
+                kb = json.loads(kb_path.read_text(encoding="utf-8"))
+            except Exception:
+                kb = {}
+        kb[key] = value
+        kb_path.write_text(json.dumps(kb, ensure_ascii=False, indent=2), encoding="utf-8")
+        return f"Saved '{key}' to KB ({len(json.dumps(value))} bytes)"
+
+    def load_state(self, key: str, default: str = "") -> str:
+        """Load structured data from the shared knowledge base.
+        
+        Returns the JSON-serialized value for the given key,
+        or the default string if key doesn't exist.
+        """
+        kb_path = self._get_kb_path()
+        if not kb_path.exists():
+            return default or f"KB not found. Key '{key}' does not exist."
+        try:
+            kb = json.loads(kb_path.read_text(encoding="utf-8"))
+        except Exception:
+            return default or "KB file is corrupted."
+        if key not in kb:
+            available = list(kb.keys())
+            return default or f"Key '{key}' not found. Available keys: {available}"
+        return json.dumps(kb[key], ensure_ascii=False, indent=2)
+
     # Custom rule storage
     _custom_rules: Dict[str, dict] = {}
 
@@ -866,6 +910,30 @@ class SecurityTools:
                     ["rule_name"],
                 ),
                 self.run_custom_scan,
+            ),
+            Tool(
+                "save_state",
+                "将结构化数据保存到共享知识库(KB)。用于Stage间传递中间结果。"
+                "key是字符串标识(如project_profile/scan_results/owasp_checklist)，value是JSON对象或数组。",
+                _schema(
+                    {
+                        "key": {"type": "string", "description": "数据标识"},
+                        "value": {"description": "JSON可序列化的数据(dict/list/str/number)"},
+                    },
+                    ["key", "value"],
+                ),
+                self.save_state,
+            ),
+            Tool(
+                "load_state",
+                "从共享知识库(KB)读取之前保存的数据。返回JSON字符串。",
+                _schema(
+                    {
+                        "key": {"type": "string", "description": "要读取的数据标识"},
+                    },
+                    ["key"],
+                ),
+                self.load_state,
             ),
         ]
         if role == "analyst":
