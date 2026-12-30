@@ -415,125 +415,113 @@ def run_biz_pipeline(
     commit = git_commit(config.repo)
     stage_results = {}
 
-    system_base = (
-        "You are a security analysis executor. Follow instructions precisely. "
-        "Use tools to gather information. Output structured results as requested."
-    )
+    system_base = "你是安全分析执行器。严格按照指令操作，使用工具获取信息，按要求输出结构化结果。所有输出必须使用中文。"
 
     try:
-        # ── Stage 1: Project Analysis ──
+        # ── Stage 1: 项目分析 ──
         s1_result = _run_executor_stage(
             stage_name="stage1_profile",
             system_prompt=system_base,
             user_prompt=(
-                f"Analyze the project at {config.repo}.\n\n"
-                "Read key files to understand:\n"
-                "- Technology stack and framework\n"
-                "- Authentication and authorization mechanisms\n"
-                "- Data models and relationships\n"
-                "- API endpoints and routing\n"
-                "- Template rendering approach\n"
-                "- Any custom security patterns\n\n"
-                "Output a structured project profile as plain text. "
-                "Be thorough — this profile drives all subsequent analysis stages."
+                f"分析位于 {config.repo} 的项目代码。\n\n"
+                "阅读关键文件，理解以下内容：\n"
+                "- 技术栈和框架\n"
+                "- 认证和授权机制\n"
+                "- 数据模型和实体关系\n"
+                "- API 端点和路由结构\n"
+                "- 模板渲染方式\n"
+                "- 自定义的安全模式或约定\n\n"
+                "输出一份结构化的项目画像（纯文本）。尽可能详尽——这份画像将驱动后续所有分析阶段。"
             ),
             config=config, llm=llm, out=out,
-            max_turns=15, verbose=verbose, trace_file=trace_file,
+            max_turns=80, verbose=verbose, trace_file=trace_file,
             allowed_tools=["repo_overview", "list_files", "read_file", "search"],
         )
         stage_results["stage1"] = s1_result
         profile_text = s1_result["final_text"]
         (out / "stage1_report.md").write_text(
-            f"# Stage 1: Project Profile\n\n{profile_text}\n", encoding="utf-8")
+            f"# 阶段一：项目画像\n\n{profile_text}\n", encoding="utf-8")
         print(f"[Biz/Stage 1] Done: {s1_result['turns']} turns")
 
-        # ── Stage 2: Rule Writing + Info Collection ──
+        # ── Stage 2: 编写规则 + 搜集信息 ──
         s2_result = _run_executor_stage(
             stage_name="stage2_scan",
             system_prompt=system_base,
             user_prompt=(
-                f"Based on this project profile:\n\n{profile_text}\n\n"
-                "Your task: Write scanning rules to collect security-relevant information.\n\n"
-                "1. Identify what security properties matter for THIS project "
-                "(based on its auth model, data flow, API design, etc.)\n"
-                "2. Use compile_rule to register patterns that detect violations of those properties\n"
-                "3. Use run_custom_scan to execute each rule across the project\n"
-                "4. Also use read_file/search to gather additional context where needed\n\n"
-                "Output a summary of all scan results: what you found, organized by category."
+                f"基于以下项目画像：\n\n{profile_text}\n\n"
+                "你的任务：编写扫描规则来搜集安全相关信息。\n\n"
+                "1. 根据这个项目的特点（认证模型、数据流、API设计等），判断哪些安全属性需要检查\n"
+                "2. 用 compile_rule 注册能检测违规模式的规则\n"
+                "3. 用 run_custom_scan 在全项目中执行每条规则\n"
+                "4. 必要时用 read_file/search 补充上下文\n\n"
+                "输出所有扫描结果的摘要，按类别组织。"
             ),
             config=config, llm=llm, out=out,
-            max_turns=20, verbose=verbose, trace_file=trace_file,
+            max_turns=80, verbose=verbose, trace_file=trace_file,
             allowed_tools=["read_file", "search", "list_files", "compile_rule", "run_custom_scan"],
         )
         stage_results["stage2"] = s2_result
         scan_text = s2_result["final_text"]
         (out / "stage2_report.md").write_text(
-            f"# Stage 2: Scan Results\n\n{scan_text}\n", encoding="utf-8")
+            f"# 阶段二：规则扫描结果\n\n{scan_text}\n", encoding="utf-8")
         print(f"[Biz/Stage 2] Done: {s2_result['turns']} turns")
 
-        # ── Stage 3: Analysis + Finding Submission ──
+        # ── Stage 3: 分析验证 + 提交发现 ──
         s3_result = _run_executor_stage(
             stage_name="stage3_analyze",
-            system_prompt=(
-                "You are a security analyst. Review scan results and code evidence. "
-                "Submit confirmed vulnerabilities with full CVSS scoring and evidence."
-            ),
+            system_prompt="你是安全分析师。审查扫描结果和代码证据，对确认的漏洞提交完整的 CVSS 评分和证据。所有输出使用中文。",
             user_prompt=(
-                f"Project profile:\n{profile_text}\n\n"
-                f"Scan results:\n{scan_text}\n\n"
-                "Review each scan finding:\n"
-                "1. Use read_file to verify the code context\n"
-                "2. If confirmed as a real vulnerability → submit_finding immediately\n"
-                "3. If false positive → skip and note why\n"
-                "4. Verify one, submit one. Do not batch.\n\n"
-                "Each finding MUST include cvss_vector, cvss_explanations, poc, verification."
+                f"项目画像：\n{profile_text}\n\n"
+                f"扫描结果：\n{scan_text}\n\n"
+                "逐条审查扫描发现：\n"
+                "1. 用 read_file 验证代码上下文\n"
+                "2. 确认为真实漏洞 → 立即 submit_finding\n"
+                "3. 确认为误报 → 跳过并记录原因\n"
+                "4. 验证一条就提交一条，不要攒着\n\n"
+                "每条 finding 必须包含 cvss_vector、cvss_explanations、poc、verification。"
             ),
             config=config, llm=llm, out=out,
-            max_turns=config.max_turns, verbose=verbose, trace_file=trace_file,
+            max_turns=80, verbose=verbose, trace_file=trace_file,
             allowed_tools=["read_file", "search", "http_probe", "submit_finding"],
         )
         stage_results["stage3"] = s3_result
         findings = s3_result["findings"]
         (out / "stage3_report.md").write_text(
-            f"# Stage 3: Confirmed Findings\n\n"
-            f"Total: {len(findings)} findings submitted\n\n"
+            f"# 阶段三：已确认的发现\n\n"
+            f"共提交 {len(findings)} 条发现\n\n"
             + s3_result["final_text"] + "\n", encoding="utf-8")
         print(f"[Biz/Stage 3] Done: {s3_result['turns']} turns, {len(findings)} findings")
 
-        # ── Stage 4: Dynamic Validation ──
+        # ── Stage 4: 动态验证 ──
         if config.live_url and findings:
             findings_summary = "\n".join(
                 f"- {f.get('id')}: {f.get('title', '')[:60]}" for f in findings
             )
             s4_result = _run_executor_stage(
                 stage_name="stage4_validate",
-                system_prompt=(
-                    "You are a penetration tester. Validate confirmed vulnerabilities "
-                    "against the live target using safe, non-destructive probes."
-                ),
+                system_prompt="你是渗透测试员。对已确认的漏洞进行安全的动态验证。只发送 GET/HEAD 请求，不发送任何破坏性请求。所有输出使用中文。",
                 user_prompt=(
-                    f"Live target: {config.live_url}\n\n"
-                    f"Confirmed findings to validate:\n{findings_summary}\n\n"
-                    "For each finding:\n"
-                    "1. Use http_probe to test if the vulnerability is observable\n"
-                    "2. Record what you observed\n"
-                    "3. Update the finding's verification status\n\n"
-                    "Do NOT send destructive requests. GET/HEAD only.\n"
-                    "Output a validation summary."
+                    f"动态目标：{config.live_url}\n\n"
+                    f"待验证的发现：\n{findings_summary}\n\n"
+                    "对每条发现：\n"
+                    "1. 用 http_probe 测试漏洞是否可观察\n"
+                    "2. 记录观察到的结果\n"
+                    "3. 更新 finding 的验证状态\n\n"
+                    "输出验证总结。"
                 ),
                 config=config, llm=llm, out=out,
-                max_turns=15, verbose=verbose, trace_file=trace_file,
+                max_turns=80, verbose=verbose, trace_file=trace_file,
                 allowed_tools=["http_probe", "read_file", "search"],
             )
             stage_results["stage4"] = s4_result
             (out / "stage4_report.md").write_text(
-                f"# Stage 4: Dynamic Validation\n\n"
-                f"Target: {config.live_url}\n\n"
+                f"# 阶段四：动态验证\n\n"
+                f"目标：{config.live_url}\n\n"
                 + s4_result["final_text"] + "\n", encoding="utf-8")
             print(f"[Biz/Stage 4] Done: {s4_result['turns']} turns")
         else:
-            stage_results["stage4"] = {"findings": [], "final_text": "Skipped (no live_url or no findings)", "turns": 0}
-            (out / "stage4_report.md").write_text("# Stage 4: Skipped\n", encoding="utf-8")
+            stage_results["stage4"] = {"findings": [], "final_text": "跳过（无动态目标或无发现）", "turns": 0}
+            (out / "stage4_report.md").write_text("# 阶段四：已跳过\n", encoding="utf-8")
 
     finally:
         trace_file.close()
